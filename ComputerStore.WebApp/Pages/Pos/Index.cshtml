@@ -1,0 +1,383 @@
+@page
+@model ComputerStore.WebApp.Pages.Pos.IndexModel
+@{
+    ViewData["Title"] = "Màn hình Bán hàng tại quầy (POS)";
+}
+
+<div class="row g-3">
+    <!-- CỘT TRÁI: DANH SÁCH MÁY TÍNH / SẢN PHẨM (8 COLS) -->
+    <div class="col-lg-8">
+        <div class="pos-card p-3 mb-3">
+            <!-- Form Lọc & Tìm kiếm sản phẩm -->
+            <form method="get" class="row g-2">
+                <div class="col-md-7">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tìm theo tên máy tính, CPU, RAM, VGA..." />
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="categoryId" class="form-select" onchange="this.form.submit()">
+                        <option value="">-- Tất cả nhóm hàng --</option>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat.MaLoai" selected="@(Model.CategoryId == cat.MaLoai)">@cat.TenLoai</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">Lọc</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Grid Danh Sách Sản Phẩm -->
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+            @foreach (var sp in Model.Products)
+            {
+                <div class="col">
+                    <div class="card product-card position-relative shadow-sm" onclick="addToCart(@sp.MaSp, '@Html.Raw(sp.TenSp.Replace("'", "\\'"))', @sp.GiaBan, @sp.SoLuongTon)">
+                        @if (sp.SoLuongTon <= sp.NguongCanhBao)
+                        {
+                            <span class="badge bg-danger badge-stock"><i class="bi bi-exclamation-triangle"></i> Còn @sp.SoLuongTon</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success badge-stock">Còn @sp.SoLuongTon</span>
+                        }
+
+                        <div class="card-body d-flex flex-column">
+                            <span class="badge bg-light text-dark align-self-start mb-1 border">@sp.LoaiSanPham?.TenLoai - @sp.ThuongHieu?.TenTh</span>
+                            <h6 class="card-title fw-bold text-dark mt-1 text-truncate" title="@sp.TenSp">@sp.TenSp</h6>
+                            <p class="card-text text-muted small flex-grow-1" style="font-size: 0.8rem; line-height: 1.3;">
+                                @(sp.ThongSoKyThuat ?? "Chưa có thông số chi tiết")
+                            </p>
+                            <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                <span class="fw-bold text-danger fs-6">@sp.GiaBan.ToString("N0") đ</span>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-circle px-2 py-1" title="Thêm vào đơn">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI: GIỎ HÀNG & THÔNG TIN THANH TOÁN (4 COLS) -->
+    <div class="col-lg-4">
+        <div class="pos-card p-3 d-flex flex-column sticky-top" style="top: 80px; max-height: calc(100vh - 100px);">
+            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-bag-check"></i> Đơn hàng tại quầy</h5>
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearCart()">
+                    <i class="bi bi-trash"></i> Xóa hết
+                </button>
+            </div>
+
+            <!-- Khách hàng -->
+            <div class="mb-2">
+                <label class="form-label small fw-bold mb-1">Khách hàng</label>
+                <div class="input-group input-group-sm">
+                    <select id="selectCustomer" class="form-select">
+                        <option value="0">-- Khách Lẻ (Không lưu tên) --</option>
+                        @foreach (var c in Model.Customers)
+                        {
+                            <option value="@c.MaKh">@c.HoTen - @c.Sdt</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bảng danh sách hàng đã chọn -->
+            <div class="flex-grow-1 overflow-auto border rounded mb-2 p-1" style="min-height: 180px; max-height: 260px; background: #fafafa;">
+                <table class="table table-sm align-middle mb-0" id="cartTable">
+                    <thead class="table-light sticky-top">
+                        <tr class="small text-muted">
+                            <th>Sản phẩm</th>
+                            <th style="width: 70px;">SL</th>
+                            <th class="text-end" style="width: 80px;">Tiền</th>
+                            <th style="width: 30px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartBody">
+                        <!-- Render Javascript -->
+                    </tbody>
+                </table>
+                <div id="emptyCartNotice" class="text-center text-muted py-4 small">
+                    <i class="bi bi-cart-x fs-3 d-block mb-1"></i> Chưa chọn sản phẩm nào
+                </div>
+            </div>
+
+            <!-- Tổng kết tiền & Voucher -->
+            <div class="bg-light p-2 rounded mb-2 border">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Tổng tiền hàng:</span>
+                    <strong id="lblSubTotal">0 đ</strong>
+                </div>
+                <div class="d-flex justify-content-between small text-success mb-1">
+                    <span>Khuyến mãi (<span id="lblVoucherCode">Không</span>):</span>
+                    <strong id="lblDiscount">-0 đ</strong>
+                </div>
+                <div class="d-flex justify-content-between fs-5 fw-bold text-danger border-top pt-1">
+                    <span>Khách phải trả:</span>
+                    <span id="lblFinalTotal">0 đ</span>
+                </div>
+            </div>
+
+            <!-- Hình thức thanh toán -->
+            <div class="mb-2">
+                <label class="form-label small fw-bold mb-1">Phương thức thanh toán</label>
+                <div class="btn-group w-100" role="group">
+                    <input type="radio" class="btn-check" name="payMethod" id="payCash" value="TienMat" checked onchange="onPaymentMethodChanged()">
+                    <label class="btn btn-outline-secondary btn-sm" for="payCash"><i class="bi bi-cash"></i> Tiền mặt</label>
+
+                    <input type="radio" class="btn-check" name="payMethod" id="payTransfer" value="ChuyenKhoan" onchange="onPaymentMethodChanged()">
+                    <label class="btn btn-outline-secondary btn-sm" for="payTransfer"><i class="bi bi-qr-code"></i> Chuyển khoản</label>
+
+                    <input type="radio" class="btn-check" name="payMethod" id="payCard" value="The" onchange="onPaymentMethodChanged()">
+                    <label class="btn btn-outline-secondary btn-sm" for="payCard"><i class="bi bi-credit-card"></i> Quẹt thẻ</label>
+                </div>
+            </div>
+
+            <!-- Nhập tiền khách đưa (nếu là tiền mặt) -->
+            <div id="cashBox" class="mb-3">
+                <div class="row g-1">
+                    <div class="col-7">
+                        <input type="number" id="txtReceived" class="form-control form-control-sm" placeholder="Tiền khách đưa..." oninput="calcChange()">
+                    </div>
+                    <div class="col-5">
+                        <div class="form-control form-control-sm bg-light text-end fw-semibold text-primary" id="lblChange">
+                            Thừa: 0 đ
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút bấm xác nhận thanh toán -->
+            <button type="button" class="btn btn-success w-100 py-2 fw-bold shadow" id="btnCheckout" onclick="processCheckout()">
+                <i class="bi bi-check-circle-fill me-1"></i> THANH TOÁN & IN HÓA ĐƠN
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let cart = [];
+    let subTotal = 0;
+    let discount = 0;
+    let finalTotal = 0;
+
+    function addToCart(id, name, price, stock) {
+        if (stock <= 0) {
+            alert('Sản phẩm này đã hết hàng trong kho!');
+            return;
+        }
+
+        let item = cart.find(x => x.id === id);
+        if (item) {
+            if (item.quantity + 1 > stock) {
+                alert(`Không thể mua thêm. Tồn kho hiện tại chỉ còn ${stock} cái!`);
+                return;
+            }
+            item.quantity += 1;
+        } else {
+            cart.push({ id: id, name: name, price: price, quantity: 1, stock: stock });
+        }
+        renderCart();
+    }
+
+    function updateQuantity(id, delta) {
+        let item = cart.find(x => x.id === id);
+        if (!item) return;
+
+        let newQty = item.quantity + delta;
+        if (newQty <= 0) {
+            cart = cart.filter(x => x.id !== id);
+        } else if (newQty > item.stock) {
+            alert(`Kho chỉ còn ${item.stock} cái!`);
+            return;
+        } else {
+            item.quantity = newQty;
+        }
+        renderCart();
+    }
+
+    function removeItem(id) {
+        cart = cart.filter(x => x.id !== id);
+        renderCart();
+    }
+
+    function clearCart() {
+        if (cart.length > 0 && confirm('Bạn có chắc muốn xóa sạch giỏ hàng hiện tại?')) {
+            cart = [];
+            renderCart();
+        }
+    }
+
+    function renderCart() {
+        const tbody = document.getElementById('cartBody');
+        const emptyNotice = document.getElementById('emptyCartNotice');
+        tbody.innerHTML = '';
+
+        if (cart.length === 0) {
+            emptyNotice.style.display = 'block';
+            subTotal = 0;
+            discount = 0;
+            finalTotal = 0;
+            updateSummaryUI();
+            return;
+        }
+
+        emptyNotice.style.display = 'none';
+        subTotal = 0;
+
+        cart.forEach(item => {
+            let lineTotal = item.quantity * item.price;
+            subTotal += lineTotal;
+
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>
+                    <div class="fw-semibold text-truncate" style="max-width: 140px;" title="${item.name}">${item.name}</div>
+                    <small class="text-muted">${item.price.toLocaleString()} đ</small>
+                </td>
+                <td>
+                    <div class="input-group input-group-sm" style="width: 75px;">
+                        <button class="btn btn-outline-secondary px-1" type="button" onclick="updateQuantity(${item.id}, -1)">-</button>
+                        <input type="text" class="form-control text-center px-1" value="${item.quantity}" readonly>
+                        <button class="btn btn-outline-secondary px-1" type="button" onclick="updateQuantity(${item.id}, 1)">+</button>
+                    </div>
+                </td>
+                <td class="text-end fw-bold">${lineTotal.toLocaleString()} đ</td>
+                <td class="text-center">
+                    <i class="bi bi-x-circle text-danger" style="cursor: pointer;" onclick="removeItem(${item.id})"></i>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // Đánh giá Voucher tự động thông qua AJAX API
+        fetch(`?handler=EvaluateVoucher&total=${subTotal}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.hasVoucher) {
+                    discount = data.discount;
+                    finalTotal = data.finalTotal;
+                    document.getElementById('lblVoucherCode').innerText = data.voucherCode;
+                } else {
+                    discount = 0;
+                    finalTotal = subTotal;
+                    document.getElementById('lblVoucherCode').innerText = 'Không';
+                }
+                updateSummaryUI();
+            })
+            .catch(() => {
+                discount = 0;
+                finalTotal = subTotal;
+                updateSummaryUI();
+            });
+    }
+
+    function updateSummaryUI() {
+        document.getElementById('lblSubTotal').innerText = subTotal.toLocaleString() + ' đ';
+        document.getElementById('lblDiscount').innerText = '-' + discount.toLocaleString() + ' đ';
+        document.getElementById('lblFinalTotal').innerText = finalTotal.toLocaleString() + ' đ';
+        calcChange();
+    }
+
+    function onPaymentMethodChanged() {
+        let method = document.querySelector('input[name="payMethod"]:checked').value;
+        let cashBox = document.getElementById('cashBox');
+        if (method === 'TienMat') {
+            cashBox.style.display = 'block';
+        } else {
+            cashBox.style.display = 'none';
+        }
+    }
+
+    function calcChange() {
+        let method = document.querySelector('input[name="payMethod"]:checked').value;
+        if (method !== 'TienMat') return;
+
+        let txt = document.getElementById('txtReceived').value;
+        let received = parseFloat(txt) || 0;
+        let change = received - finalTotal;
+
+        let lbl = document.getElementById('lblChange');
+        if (received === 0) {
+            lbl.innerText = 'Thừa: 0 đ';
+        } else if (change < 0) {
+            lbl.innerText = 'Thiếu: ' + Math.abs(change).toLocaleString() + ' đ';
+            lbl.className = 'form-control form-control-sm bg-light text-end fw-semibold text-danger';
+        } else {
+            lbl.innerText = 'Thừa: ' + change.toLocaleString() + ' đ';
+            lbl.className = 'form-control form-control-sm bg-light text-end fw-semibold text-success';
+        }
+    }
+
+    function processCheckout() {
+        if (cart.length === 0) {
+            alert('Vui lòng chọn ít nhất 1 sản phẩm vào giỏ!');
+            return;
+        }
+
+        let customerId = parseInt(document.getElementById('selectCustomer').value) || 0;
+        let method = document.querySelector('input[name="payMethod"]:checked').value;
+        let received = parseFloat(document.getElementById('txtReceived').value) || finalTotal;
+
+        if (method === 'TienMat' && received < finalTotal) {
+            alert('Số tiền khách đưa chưa đủ để thanh toán!');
+            return;
+        }
+
+        let itemsPayload = cart.map(x => ({ ProductId: x.id, Quantity: x.quantity }));
+
+        let requestData = {
+            CustomerId: customerId,
+            PaymentMethod: method,
+            ReceivedAmount: received,
+            Notes: 'Bán tại quầy',
+            Items: itemsPayload
+        };
+
+        let btn = document.getElementById('btnCheckout');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...';
+
+        fetch('?handler=Checkout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(requestData)
+        })
+        .then(async res => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> THANH TOÁN & IN HÓA ĐƠN';
+
+            if (!res.ok) {
+                let errText = await res.text();
+                alert('Lỗi phản hồi từ máy chủ (' + res.status + '): ' + errText);
+                return;
+            }
+
+            let result = await res.json();
+            if (result.success) {
+                alert('Thanh toán thành công!');
+                window.open(result.invoiceUrl, '_blank');
+                cart = [];
+                renderCart();
+            } else {
+                alert('Thanh toán thất bại: ' + result.message);
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> THANH TOÁN & IN HÓA ĐƠN';
+            alert('Lỗi kết nối máy chủ: ' + err);
+        });
+    }
+</script>
+}

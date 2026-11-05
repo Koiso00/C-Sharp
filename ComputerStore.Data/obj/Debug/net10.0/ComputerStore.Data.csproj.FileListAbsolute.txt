@@ -1,0 +1,15 @@
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\bin\Debug\net10.0\ComputerStore.Data.deps.json
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\bin\Debug\net10.0\ComputerStore.Data.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\bin\Debug\net10.0\ComputerStore.Data.pdb
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\bin\Debug\net10.0\ComputerStore.Core.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\bin\Debug\net10.0\ComputerStore.Core.pdb
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.csproj.AssemblyReference.cache
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.GeneratedMSBuildEditorConfig.editorconfig
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.AssemblyInfoInputs.cache
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.AssemblyInfo.cs
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.csproj.CoreCompileInputs.cache
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\Computer.E8930B6D.Up2Date
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\refint\ComputerStore.Data.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.pdb
+D:\Coding\C#\DO_AN_CK\ComputerStore.Data\obj\Debug\net10.0\ref\ComputerStore.Data.dll

@@ -1,0 +1,16 @@
+namespace ComputerStore.Core.Entities
+{
+    public class ThanhToan
+    {
+        public int MaTt { get; set; }
+        public DateTime ThoiDiemThanhToan { get; set; } = DateTime.Now;
+        public decimal SoTien { get; set; }
+        public string PhuongThuc { get; set; } = "TienMat"; // TienMat | ChuyenKhoan | The
+        public string TrangThai { get; set; } = "ThanhCong"; // ThanhCong | ChoDoiSoat | ThatBai
+        public string? MaGiaoDich { get; set; } // Mã giao dịch ngân hàng / trace POS
+
+        // Foreign keys
+        public int MaDh { get; set; }
+        public virtual DonHang DonHang { get; set; } = null!;
+    }
+}

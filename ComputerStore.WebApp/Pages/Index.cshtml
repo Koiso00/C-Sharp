@@ -1,0 +1,14 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<div class="text-center py-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Đang chuyển tiếp...</span>
+    </div>
+    <script>
+        window.location.href = '/Pos/Index';
+    </script>
+</div>

@@ -1,0 +1,15 @@
+namespace ComputerStore.Core.Entities
+{
+    public class KhachHang
+    {
+        public int MaKh { get; set; }
+        public string HoTen { get; set; } = string.Empty;
+        public string Sdt { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? DiaChi { get; set; }
+        public string? GhiChu { get; set; }
+
+        // Navigation properties
+        public virtual ICollection<DonHang> DonHangs { get; set; } = new List<DonHang>();
+    }
+}

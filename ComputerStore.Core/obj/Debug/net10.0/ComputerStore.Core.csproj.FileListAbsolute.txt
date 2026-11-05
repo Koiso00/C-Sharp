@@ -1,0 +1,11 @@
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\bin\Debug\net10.0\ComputerStore.Core.deps.json
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\bin\Debug\net10.0\ComputerStore.Core.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\bin\Debug\net10.0\ComputerStore.Core.pdb
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.AssemblyInfoInputs.cache
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.AssemblyInfo.cs
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.csproj.CoreCompileInputs.cache
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\refint\ComputerStore.Core.dll
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ComputerStore.Core.pdb
+D:\Coding\C#\DO_AN_CK\ComputerStore.Core\obj\Debug\net10.0\ref\ComputerStore.Core.dll

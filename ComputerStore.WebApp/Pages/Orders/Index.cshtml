@@ -1,0 +1,113 @@
+@page
+@model ComputerStore.WebApp.Pages.Orders.IndexModel
+@{
+    ViewData["Title"] = "Quản lý đơn hàng";
+}
+
+<div class="pos-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold text-primary mb-0"><i class="bi bi-receipt-cutoff me-2"></i> Danh Sách Đơn Hàng</h4>
+        @if (Model.UserRole == "NhanVien")
+        {
+            <span class="badge bg-info text-dark fs-6">Đơn do bạn lập</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary fs-6">Toàn bộ đơn hệ thống (Admin)</span>
+        }
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        bool isSuccess = (bool)(TempData["IsSuccess"] ?? false);
+        <div class="alert @(isSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show" role="alert">
+            @(isSuccess ? "✓ " : "✗ ") @TempData["Message"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Bộ lọc trạng thái đơn -->
+    <div class="mb-3">
+        <div class="btn-group" role="group">
+            <a asp-page="/Orders/Index" asp-route-status="" class="btn btn-sm @(string.IsNullOrEmpty(Model.Status) ? "btn-primary" : "btn-outline-primary")">Tất cả</a>
+            <a asp-page="/Orders/Index" asp-route-status="ChoThanhToan" class="btn btn-sm @(Model.Status == "ChoThanhToan" ? "btn-warning" : "btn-outline-warning")">Chờ thanh toán</a>
+            <a asp-page="/Orders/Index" asp-route-status="HoanTat" class="btn btn-sm @(Model.Status == "HoanTat" ? "btn-success" : "btn-outline-success")">Hoàn tất</a>
+            <a asp-page="/Orders/Index" asp-route-status="DaHuy" class="btn btn-sm @(Model.Status == "DaHuy" ? "btn-danger" : "btn-outline-danger")">Đã hủy</a>
+        </div>
+    </div>
+
+    <!-- Bảng danh sách đơn hàng -->
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã Đơn</th>
+                    <th>Thời gian</th>
+                    <th>Khách hàng</th>
+                    <th>Nhân viên</th>
+                    <th>Sản phẩm mua</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Orders.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Không tìm thấy đơn hàng nào.</td>
+                    </tr>
+                }
+                @foreach (var o in Model.Orders)
+                {
+                    <tr>
+                        <td class="fw-bold">#DH@o.MaDh.ToString("D5")</td>
+                        <td class="small">@o.NgayDat.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@(o.KhachHang?.HoTen ?? "Khách lẻ")</td>
+                        <td>@o.NguoiDung.HoTen</td>
+                        <td>
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach (var ct in o.ChiTietDonHangs)
+                                {
+                                    <li>- @ct.SanPham.TenSp <strong>(x@ct.SoLuong)</strong></li>
+                                }
+                            </ul>
+                        </td>
+                        <td class="text-end fw-bold text-danger">@o.TongTien.ToString("N0") đ</td>
+                        <td class="text-center">
+                            @if (o.TrangThai == "HoanTat")
+                            {
+                                <span class="badge bg-success">Hoàn tất</span>
+                            }
+                            else if (o.TrangThai == "ChoThanhToan")
+                            {
+                                <span class="badge bg-warning text-dark">Chờ thanh toán</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Đã hủy</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (o.TrangThai == "HoanTat")
+                            {
+                                <a asp-page="/Orders/Invoice" asp-route-id="@o.MaDh" target="_blank" class="btn btn-outline-primary btn-sm" title="In Hóa Đơn">
+                                    <i class="bi bi-printer"></i> In Bill
+                                </a>
+                            }
+                            else if (o.TrangThai == "ChoThanhToan")
+                            {
+                                <form method="post" asp-page-handler="CancelOrder" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?');" style="display:inline;">
+                                    <input type="hidden" name="orderId" value="@o.MaDh" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Hủy đơn chờ">
+                                        <i class="bi bi-x-circle"></i> Hủy
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
