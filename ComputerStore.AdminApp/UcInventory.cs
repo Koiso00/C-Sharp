@@ -49,7 +49,7 @@ namespace ComputerStore.AdminApp
                 Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnImport.Click += (s, e) => ShowImportDialog();
+            btnImport.Click += async (s, e) => await ShowImportDialogAsync();
 
             btnSetThreshold = new Button
             {
@@ -131,7 +131,7 @@ namespace ComputerStore.AdminApp
             }
         }
 
-        private void ShowImportDialog()
+        private async Task ShowImportDialogAsync()
         {
             var dlg = new Form
             {
@@ -157,43 +157,67 @@ namespace ComputerStore.AdminApp
 
             var btnSubmit = new Button { Text = "LƯU & CẬP NHẬT KHO", Location = new Point(160, 230), Size = new Size(200, 42), BackColor = Color.FromArgb(25, 135, 84), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
 
-            using (var ctx = new ComputerStoreContext())
+            try
             {
+                using var ctx = new ComputerStoreContext();
                 var invService = new InventoryService(ctx);
                 var prodService = new ProductService(ctx);
 
-                cbSup.DataSource = invService.GetSuppliersAsync().Result;
+                var suppliers = await invService.GetSuppliersAsync();
+                cbSup.DataSource = suppliers;
                 cbSup.DisplayMember = "TenNcc";
                 cbSup.ValueMember = "MaNcc";
 
-                cbProd.DataSource = prodService.GetProductsAsync().Result;
+                var products = await prodService.GetProductsAsync();
+                cbProd.DataSource = products;
                 cbProd.DisplayMember = "TenSp";
                 cbProd.ValueMember = "MaSp";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi tải danh mục nhập kho: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
 
             btnSubmit.Click += async (s, e) =>
             {
-                int supId = (int)cbSup.SelectedValue!;
-                int prodId = (int)cbProd.SelectedValue!;
+                if (cbSup.SelectedValue == null || cbProd.SelectedValue == null)
+                {
+                    MessageBox.Show("Vui lòng chọn nhà cung cấp và sản phẩm.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                int supId = (int)cbSup.SelectedValue;
+                int prodId = (int)cbProd.SelectedValue;
                 int qty = (int)numQty.Value;
                 decimal price = numPrice.Value;
 
                 var items = new List<(int, int, decimal)> { (prodId, qty, price) };
 
-                using var ctx = new ComputerStoreContext();
-                var invService = new InventoryService(ctx);
-                var (succ, msg, _) = await invService.CreateImportReceiptAsync(_currentUserId, supId, items);
-
-                MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                if (succ)
+                btnSubmit.Enabled = false;
+                btnSubmit.Text = "Đang lưu...";
+                try
                 {
-                    dlg.Close();
-                    await LoadDataAsync();
+                    using var ctx = new ComputerStoreContext();
+                    var invService = new InventoryService(ctx);
+                    var (succ, msg, _) = await invService.CreateImportReceiptAsync(_currentUserId, supId, items);
+
+                    MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    if (succ)
+                    {
+                        dlg.Close();
+                        await LoadDataAsync();
+                    }
+                }
+                finally
+                {
+                    btnSubmit.Enabled = true;
+                    btnSubmit.Text = "LƯU & CẬP NHẬT KHO";
                 }
             };
 
             dlg.Controls.AddRange(new Control[] { lblSup, cbSup, lblProd, cbProd, lblQty, numQty, lblPrice, numPrice, btnSubmit });
-            dlg.ShowDialog();
+            dlg.ShowDialog(this);
         }
     }
 }

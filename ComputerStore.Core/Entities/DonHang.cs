@@ -24,5 +24,40 @@ namespace ComputerStore.Core.Entities
         // Navigation properties
         public virtual ICollection<ChiTietDonHang> ChiTietDonHangs { get; set; } = new List<ChiTietDonHang>();
         public virtual ICollection<ThanhToan> ThanhToans { get; set; } = new List<ThanhToan>();
+
+        // Methods theo Class Diagram
+        public decimal TinhTongTien()
+        {
+            TongTienHang = ChiTietDonHangs?.Sum(c => c.ThanhTien) ?? 0;
+            TongTien = TongTienHang - TienGiamGia;
+            if (TongTien < 0) TongTien = 0;
+            return TongTien;
+        }
+
+        public void ApDungKhuyenMai(KhuyenMai km)
+        {
+            if (km != null && km.KiemTraHopLe(TongTienHang))
+            {
+                MaKm = km.MaKm;
+                KhuyenMai = km;
+                TienGiamGia = km.TinhTienGiam(TongTienHang);
+                TinhTongTien();
+            }
+        }
+
+        public void CapNhatTrangThai(string trangThaiMoi)
+        {
+            TrangThai = trangThaiMoi;
+        }
+
+        public bool HuyDon()
+        {
+            if (TrangThai == "ChoThanhToan")
+            {
+                TrangThai = "DaHuy";
+                return true;
+            }
+            return false;
+        }
     }
 }

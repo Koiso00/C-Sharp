@@ -66,15 +66,19 @@ namespace ComputerStore.AdminApp
             var btnNavProduct = CreateNavButton("Quản lý Sản Phẩm", 0);
             var btnNavInventory = CreateNavButton("Kho Nhập Hàng", 1);
             var btnNavEmployee = CreateNavButton("Quản lý Nhân Sự", 2);
-            var btnNavReport = CreateNavButton("Báo Cáo Thống Kê", 3);
+            var btnNavCustomer = CreateNavButton("Quản lý Khách Hàng", 3);
+            var btnNavVoucher = CreateNavButton("Mã Giảm Giá", 4);
+            var btnNavReport = CreateNavButton("Báo Cáo Thống Kê", 5);
 
             btnNavProduct.Click += (s, e) => ShowScreen("QUẢN LÝ DANH MỤC MÁY TÍNH", new UcProducts());
             btnNavInventory.Click += (s, e) => ShowScreen("QUẢN LÝ KHO & PHIẾU NHẬP", new UcInventory(_currentUser.MaNd));
             btnNavEmployee.Click += (s, e) => ShowScreen("QUẢN LÝ NHÂN VIÊN & TÀI KHOẢN", new UcEmployees());
+            btnNavCustomer.Click += (s, e) => ShowScreen("QUẢN LÝ KHÁCH HÀNG & LỊCH SỬ MUA", new UcCustomers());
+            btnNavVoucher.Click += (s, e) => ShowScreen("QUẢN LÝ MÃ GIẢM GIÁ & KHUYẾN MÃI", new UcVouchers());
             btnNavReport.Click += (s, e) => ShowScreen("BÁO CÁO DOANH THU & ĐỐI SOÁT", new UcReports());
 
             var pnlButtons = new Panel { Dock = DockStyle.Fill };
-            pnlButtons.Controls.AddRange(new Control[] { btnNavReport, btnNavEmployee, btnNavInventory, btnNavProduct });
+            pnlButtons.Controls.AddRange(new Control[] { btnNavReport, btnNavVoucher, btnNavCustomer, btnNavEmployee, btnNavInventory, btnNavProduct });
 
             pnlSidebar.Controls.Add(pnlButtons);
             pnlSidebar.Controls.Add(pnlUser);
@@ -96,6 +100,11 @@ namespace ComputerStore.AdminApp
                 AutoSize = true
             };
             pnlHeader.Controls.Add(lblHeaderTitle);
+            pnlHeader.Paint += (s, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(226, 232, 240), 1);
+                e.Graphics.DrawLine(pen, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1);
+            };
 
             // 3. Vùng nội dung chính
             pnlContent = new Panel

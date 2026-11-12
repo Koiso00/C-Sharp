@@ -25,5 +25,35 @@ namespace ComputerStore.Core.Entities
         // Navigation properties
         public virtual ICollection<ChiTietDonHang> ChiTietDonHangs { get; set; } = new List<ChiTietDonHang>();
         public virtual ICollection<ChiTietPhieuNhap> ChiTietPhieuNhaps { get; set; } = new List<ChiTietPhieuNhap>();
+
+        // Methods theo Class Diagram
+        public decimal TinhGiaBan()
+        {
+            GiaBan = GiaVon * (1 + TyLeLoiNhuan);
+            return GiaBan;
+        }
+
+        public void CapNhatGiaVonBinhQuan(decimal giaNhapMoi, int soLuongNhap)
+        {
+            if (SoLuongTon + soLuongNhap > 0)
+            {
+                GiaVon = ((GiaVon * SoLuongTon) + (giaNhapMoi * soLuongNhap)) / (SoLuongTon + soLuongNhap);
+            }
+        }
+
+        public void CapNhatTonKho(int soLuong)
+        {
+            SoLuongTon += soLuong;
+        }
+
+        public bool KiemTraTonKho(int soLuongYeuCau)
+        {
+            return SoLuongTon >= soLuongYeuCau;
+        }
+
+        public void XoaMem()
+        {
+            TrangThai = false;
+        }
     }
 }

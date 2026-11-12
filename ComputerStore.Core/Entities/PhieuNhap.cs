@@ -16,5 +16,17 @@ namespace ComputerStore.Core.Entities
 
         // Navigation properties
         public virtual ICollection<ChiTietPhieuNhap> ChiTietPhieuNhaps { get; set; } = new List<ChiTietPhieuNhap>();
+
+        // Methods theo Class Diagram
+        public decimal TinhTongTien()
+        {
+            TongTien = ChiTietPhieuNhaps?.Sum(x => x.ThanhTien) ?? 0;
+            return TongTien;
+        }
+
+        public void ChotPhieu()
+        {
+            TrangThai = "HoanTat";
+        }
     }
 }

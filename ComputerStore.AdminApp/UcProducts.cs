@@ -74,7 +74,7 @@ namespace ComputerStore.AdminApp
                 Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnAdd.Click += (s, e) => ShowAddEditDialog(null);
+            btnAdd.Click += async (s, e) => await ShowAddEditDialogAsync(null);
 
             btnEdit = new Button
             {
@@ -89,7 +89,7 @@ namespace ComputerStore.AdminApp
             };
             btnEdit.Click += async (s, e) => {
                 var selected = await GetSelectedProductAsync();
-                if (selected != null) ShowAddEditDialog(selected);
+                if (selected != null) await ShowAddEditDialogAsync(selected);
             };
 
             btnToggleHide = new Button
@@ -209,7 +209,7 @@ namespace ComputerStore.AdminApp
             await LoadDataAsync();
         }
 
-        private void ShowAddEditDialog(SanPham? sp)
+        private async Task ShowAddEditDialogAsync(SanPham? sp)
         {
             bool isNew = sp == null;
             var dlg = new Form
@@ -245,18 +245,26 @@ namespace ComputerStore.AdminApp
 
             var btnSave = new Button { Text = "LƯU DỮ LIỆU", Location = new Point(160, 420), Size = new Size(160, 40), BackColor = Color.FromArgb(13, 110, 253), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
 
-            using (var ctx = new ComputerStoreContext())
+            try
             {
+                using var ctx = new ComputerStoreContext();
                 var prodService = new ProductService(ctx);
-                cbDlgCat.DataSource = prodService.GetCategoriesAsync().Result;
+                var cats = await prodService.GetCategoriesAsync();
+                cbDlgCat.DataSource = cats;
                 cbDlgCat.DisplayMember = "TenLoai";
                 cbDlgCat.ValueMember = "MaLoai";
                 if (sp != null) cbDlgCat.SelectedValue = sp.MaLoai;
 
-                cbDlgBrand.DataSource = prodService.GetBrandsAsync().Result;
+                var brands = await prodService.GetBrandsAsync();
+                cbDlgBrand.DataSource = brands;
                 cbDlgBrand.DisplayMember = "TenTh";
                 cbDlgBrand.ValueMember = "MaTh";
                 if (sp != null) cbDlgBrand.SelectedValue = sp.MaTh;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi tải thông tin danh mục: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
 
             btnSave.Click += async (s, e) =>
@@ -267,50 +275,66 @@ namespace ComputerStore.AdminApp
                     return;
                 }
 
-                using var ctx = new ComputerStoreContext();
-                var prodService = new ProductService(ctx);
-
-                if (isNew)
+                if (cbDlgCat.SelectedValue == null || cbDlgBrand.SelectedValue == null)
                 {
-                    var newSp = new SanPham
-                    {
-                        TenSp = txtName.Text.Trim(),
-                        MaLoai = (int)cbDlgCat.SelectedValue!,
-                        MaTh = (int)cbDlgBrand.SelectedValue!,
-                        GiaVon = numCost.Value,
-                        GiaBan = numPrice.Value,
-                        ThongSoKyThuat = txtSpecs.Text.Trim(),
-                        NguongCanhBao = (int)numWarn.Value,
-                        SoLuongTon = 0,
-                        TrangThai = true
-                    };
-                    var (succ, msg, _) = await prodService.AddProductAsync(newSp);
-                    MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                    if (succ) dlg.Close();
+                    MessageBox.Show("Vui lòng chọn loại máy và thương hiệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
-                else
-                {
-                    var existing = await prodService.GetProductByIdAsync(sp!.MaSp);
-                    if (existing != null)
-                    {
-                        existing.TenSp = txtName.Text.Trim();
-                        existing.MaLoai = (int)cbDlgCat.SelectedValue!;
-                        existing.MaTh = (int)cbDlgBrand.SelectedValue!;
-                        existing.GiaVon = numCost.Value;
-                        existing.GiaBan = numPrice.Value;
-                        existing.ThongSoKyThuat = txtSpecs.Text.Trim();
-                        existing.NguongCanhBao = (int)numWarn.Value;
 
-                        var (succ, msg) = await prodService.UpdateProductAsync(existing);
+                btnSave.Enabled = false;
+                btnSave.Text = "Đang lưu...";
+                try
+                {
+                    using var ctx = new ComputerStoreContext();
+                    var prodService = new ProductService(ctx);
+
+                    if (isNew)
+                    {
+                        var newSp = new SanPham
+                        {
+                            TenSp = txtName.Text.Trim(),
+                            MaLoai = (int)cbDlgCat.SelectedValue!,
+                            MaTh = (int)cbDlgBrand.SelectedValue!,
+                            GiaVon = numCost.Value,
+                            GiaBan = numPrice.Value,
+                            ThongSoKyThuat = txtSpecs.Text.Trim(),
+                            NguongCanhBao = (int)numWarn.Value,
+                            SoLuongTon = 0,
+                            TrangThai = true
+                        };
+                        var (succ, msg, _) = await prodService.AddProductAsync(newSp);
                         MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                         if (succ) dlg.Close();
                     }
+                    else
+                    {
+                        var existing = await prodService.GetProductByIdAsync(sp!.MaSp);
+                        if (existing != null)
+                        {
+                            existing.TenSp = txtName.Text.Trim();
+                            existing.MaLoai = (int)cbDlgCat.SelectedValue!;
+                            existing.MaTh = (int)cbDlgBrand.SelectedValue!;
+                            existing.GiaVon = numCost.Value;
+                            existing.GiaBan = numPrice.Value;
+                            existing.ThongSoKyThuat = txtSpecs.Text.Trim();
+                            existing.NguongCanhBao = (int)numWarn.Value;
+
+                            var (succ, msg) = await prodService.UpdateProductAsync(existing);
+                            MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                            if (succ) dlg.Close();
+                        }
+                    }
+                    await LoadDataAsync();
                 }
-                await LoadDataAsync();
+                finally
+                {
+                    btnSave.Enabled = true;
+                    btnSave.Text = "LƯU DỮ LIỆU";
+                }
             };
 
             dlg.Controls.AddRange(new Control[] { lblName, txtName, lblCat, cbDlgCat, lblBrand, cbDlgBrand, lblCost, numCost, lblPrice, numPrice, lblSpecs, txtSpecs, lblWarn, numWarn, btnSave });
-            dlg.ShowDialog();
+            dlg.ShowDialog(this);
         }
     }
 }

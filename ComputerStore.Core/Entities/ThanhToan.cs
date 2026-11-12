@@ -12,5 +12,22 @@ namespace ComputerStore.Core.Entities
         // Foreign keys
         public int MaDh { get; set; }
         public virtual DonHang DonHang { get; set; } = null!;
+
+        // Methods theo Class Diagram
+        public void XacNhanThanhToan()
+        {
+            TrangThai = "ThanhCong";
+            ThoiDiemThanhToan = DateTime.Now;
+        }
+
+        public string KiemTraTrangThai()
+        {
+            return TrangThai;
+        }
+
+        public void CapNhatTrangThai(string trangThaiMoi)
+        {
+            TrangThai = trangThaiMoi;
+        }
     }
 }

@@ -39,9 +39,9 @@ namespace ComputerStore.AdminApp
             cbReportType = new ComboBox
             {
                 Location = new Point(95, 14),
-                Size = new Size(190, 30),
+                Size = new Size(210, 30),
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 10)
+                Font = new Font("Segoe UI", 9.5f)
             };
             cbReportType.Items.AddRange(new string[] { "Báo cáo Doanh thu", "Báo cáo Nhập - Bán - Tồn", "Top sản phẩm bán chạy", "Đối soát thanh toán" });
             cbReportType.SelectedIndex = 0;
@@ -49,41 +49,41 @@ namespace ComputerStore.AdminApp
             var lblFrom = new Label 
             { 
                 Text = "Từ:", 
-                Location = new Point(300, 18), 
+                Location = new Point(315, 18), 
                 AutoSize = true, 
                 Font = new Font("Segoe UI", 9, FontStyle.Bold) 
             };
 
             dtpFrom = new DateTimePicker 
             { 
-                Location = new Point(330, 14), 
-                Size = new Size(135, 30), 
+                Location = new Point(345, 14), 
+                Size = new Size(140, 30), 
                 Format = DateTimePickerFormat.Short, 
-                Font = new Font("Segoe UI", 10),
+                Font = new Font("Segoe UI", 9.5f),
                 Value = DateTime.Now.AddDays(-30) 
             };
 
             var lblTo = new Label 
             { 
                 Text = "Đến:", 
-                Location = new Point(480, 18), 
+                Location = new Point(495, 18), 
                 AutoSize = true, 
                 Font = new Font("Segoe UI", 9, FontStyle.Bold) 
             };
 
             dtpTo = new DateTimePicker 
             { 
-                Location = new Point(520, 14), 
-                Size = new Size(135, 30), 
+                Location = new Point(530, 14), 
+                Size = new Size(140, 30), 
                 Format = DateTimePickerFormat.Short, 
-                Font = new Font("Segoe UI", 10),
+                Font = new Font("Segoe UI", 9.5f),
                 Value = DateTime.Now 
             };
 
             btnView = new Button
             {
                 Text = "Xem Báo Cáo",
-                Location = new Point(675, 13),
+                Location = new Point(685, 13),
                 Size = new Size(130, 32),
                 BackColor = Color.FromArgb(13, 110, 253),
                 ForeColor = Color.White,

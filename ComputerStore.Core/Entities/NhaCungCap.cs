@@ -10,5 +10,19 @@ namespace ComputerStore.Core.Entities
 
         // Navigation properties
         public virtual ICollection<PhieuNhap> PhieuNhaps { get; set; } = new List<PhieuNhap>();
+
+        // Methods theo Class Diagram
+        public void CapNhatThongTin(string tenNcc, string sdt, string? diaChi = null, string? email = null)
+        {
+            TenNcc = tenNcc;
+            Sdt = sdt;
+            DiaChi = diaChi;
+            Email = email;
+        }
+
+        public ICollection<PhieuNhap> LayDanhSachPhieuNhap()
+        {
+            return PhieuNhaps;
+        }
     }
 }

@@ -16,5 +16,27 @@ namespace ComputerStore.Core.Entities
 
         // Navigation properties
         public virtual ICollection<DonHang> DonHangs { get; set; } = new List<DonHang>();
+
+        // Methods theo Class Diagram
+        public bool KiemTraHopLe(decimal tongTienDon)
+        {
+            var now = DateTime.Now;
+            return TrangThai && 
+                   now >= NgayBatDau && 
+                   now <= NgayKetThuc && 
+                   DaSuDung < SoLuong && 
+                   tongTienDon >= DonHangToiThieu;
+        }
+
+        public decimal TinhTienGiam(decimal tongTienDon)
+        {
+            if (!KiemTraHopLe(tongTienDon)) return 0;
+            decimal giam = (tongTienDon * TyLeGiam) / 100m;
+            if (GiamToiDa.HasValue && giam > GiamToiDa.Value)
+            {
+                giam = GiamToiDa.Value;
+            }
+            return giam;
+        }
     }
 }

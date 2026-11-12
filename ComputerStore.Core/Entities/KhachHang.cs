@@ -11,5 +11,19 @@ namespace ComputerStore.Core.Entities
 
         // Navigation properties
         public virtual ICollection<DonHang> DonHangs { get; set; } = new List<DonHang>();
+
+        // Methods theo Class Diagram
+        public void CapNhatThongTin(string hoTen, string sdt, string? email = null, string? diaChi = null)
+        {
+            HoTen = hoTen;
+            Sdt = sdt;
+            Email = email;
+            DiaChi = diaChi;
+        }
+
+        public ICollection<DonHang> LayDanhSachDonHang()
+        {
+            return DonHangs;
+        }
     }
 }

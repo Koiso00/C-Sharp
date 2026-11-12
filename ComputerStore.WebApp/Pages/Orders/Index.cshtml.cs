@@ -29,10 +29,8 @@ namespace ComputerStore.WebApp.Pages.Orders
             int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int uid);
             CurrentUserId = uid;
 
-            // UC03.02: Admin xem toàn bộ; Nhân viên chỉ xem đơn do chính mình lập
-            int? filterStaffId = UserRole == "Admin" ? null : CurrentUserId;
-
-            Orders = await _orderService.GetOrdersAsync(staffId: filterStaffId, status: Status);
+            // Phân hệ Web POS chỉ hiển thị đơn hàng do chính nhân viên đang đăng nhập lập
+            Orders = await _orderService.GetOrdersAsync(staffId: CurrentUserId, status: Status);
         }
 
         // UC03.03: Hủy đơn hàng ở trạng thái Chờ thanh toán

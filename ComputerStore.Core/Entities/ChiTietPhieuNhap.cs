@@ -13,5 +13,12 @@ namespace ComputerStore.Core.Entities
 
         public int MaSp { get; set; }
         public virtual SanPham SanPham { get; set; } = null!;
+
+        // Methods theo Class Diagram
+        public decimal TinhThanhTien()
+        {
+            ThanhTien = SoLuong * DonGiaNhap;
+            return ThanhTien;
+        }
     }
 }

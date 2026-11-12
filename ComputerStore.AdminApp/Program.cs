@@ -16,7 +16,7 @@ namespace ComputerStore.AdminApp
             var authService = new AuthService(context);
 
             // Mở form đăng nhập
-            var loginForm = new FormLogin(authService);
+            using var loginForm = new FormLogin(authService);
             if (loginForm.ShowDialog() == DialogResult.OK && loginForm.LoggedInUser != null)
             {
                 // Đăng nhập thành công -> Mở Form Dashboard Quản trị

@@ -8,6 +8,7 @@ using System.Security.Claims;
 
 namespace ComputerStore.WebApp.Pages
 {
+    [IgnoreAntiforgeryToken]
     public class LoginModel : PageModel
     {
         private readonly AuthService _authService;
@@ -42,6 +43,13 @@ namespace ComputerStore.WebApp.Pages
             if (!success || user == null)
             {
                 ErrorMessage = message;
+                return Page();
+            }
+
+            // Chỉ cho phép tài khoản Nhân viên đăng nhập vào phân hệ Web POS
+            if (user.VaiTro != "NhanVien")
+            {
+                ErrorMessage = "Tài khoản Quản trị (Admin) vui lòng đăng nhập trên ứng dụng Desktop WinForms. Giao diện Web POS chỉ dành riêng cho Nhân viên bán hàng!";
                 return Page();
             }
 
