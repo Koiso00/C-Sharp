@@ -8,17 +8,17 @@
     <!-- CỘT TRÁI: DANH SÁCH MÁY TÍNH / SẢN PHẨM (8 COLS) -->
     <div class="col-lg-8">
         <div class="pos-card p-3 mb-3">
-            <!-- Form Lọc & Tìm kiếm sản phẩm -->
+            <!-- Form Lọc & Tìm kiếm sản phẩm (UC02.01) -->
             <form method="get" class="row g-2">
-                <div class="col-md-7">
-                    <div class="input-group">
+                <div class="col-md-4">
+                    <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                        <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tìm theo tên máy tính, CPU, RAM, VGA..." />
+                        <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tên, mã (#SP...), CPU, RAM..." />
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <select name="categoryId" class="form-select" onchange="this.form.submit()">
-                        <option value="">-- Tất cả nhóm hàng --</option>
+                <div class="col-md-2">
+                    <select name="categoryId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">-- Nhóm hàng --</option>
                         @foreach (var cat in Model.Categories)
                         {
                             <option value="@cat.MaLoai" selected="@(Model.CategoryId == cat.MaLoai)">@cat.TenLoai</option>
@@ -26,48 +26,93 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100 fw-bold">Lọc</button>
+                    <select name="brandId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">-- Thương hiệu --</option>
+                        @foreach (var b in Model.Brands)
+                        {
+                            <option value="@b.MaTh" selected="@(Model.BrandId == b.MaTh)">@b.TenTh</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="minPrice" value="@Model.MinPrice" class="form-control form-control-sm" placeholder="Giá từ..." min="0" />
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="maxPrice" value="@Model.MaxPrice" class="form-control form-control-sm" placeholder="Giá đến..." min="0" />
+                </div>
+                <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                    <a asp-page="/Pos/Index" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-3"><i class="bi bi-funnel me-1"></i> Lọc sản phẩm</button>
                 </div>
             </form>
+
+            @if (!string.IsNullOrEmpty(Model.FilterError))
+            {
+                <div class="alert alert-warning py-2 small mt-2 mb-0">@Model.FilterError</div>
+            }
         </div>
 
         <!-- Grid Danh Sách Sản Phẩm -->
-        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-            @foreach (var sp in Model.Products)
-            {
-                <div class="col">
-                    <div class="card product-card position-relative shadow-sm" onclick="addToCart(@sp.MaSp, '@Html.Raw(sp.TenSp.Replace("'", "\\'"))', @sp.GiaBan, @sp.SoLuongTon)">
-                        @if (sp.SoLuongTon <= sp.NguongCanhBao)
-                        {
-                            <span class="badge bg-danger badge-stock"><i class="bi bi-exclamation-triangle"></i> Còn @sp.SoLuongTon</span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-success badge-stock">Còn @sp.SoLuongTon</span>
-                        }
+        @if (!Model.Products.Any())
+        {
+            <div class="pos-card p-5 text-center text-muted">
+                <i class="bi bi-search fs-1 d-block mb-2"></i>
+                <div>Không tìm thấy sản phẩm phù hợp với điều kiện lọc.</div>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+                @foreach (var sp in Model.Products)
+                {
+                    var encodedName = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.TenSp);
+                    var encodedCat = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.LoaiSanPham?.TenLoai ?? "-");
+                    var encodedBrand = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.ThuongHieu?.TenTh ?? "-");
+                    var encodedSpecs = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.ThongSoKyThuat ?? "Chưa có thông số chi tiết");
+                    var encodedDesc = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.MoTa ?? "Chưa có mô tả");
+                    var encodedImg = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(sp.HinhAnh ?? "");
+                    var priceInvariant = sp.GiaBan.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-                        <div class="card-body d-flex flex-column">
-                            <span class="badge bg-light text-dark align-self-start mb-1 border">@sp.LoaiSanPham?.TenLoai - @sp.ThuongHieu?.TenTh</span>
-                            <h6 class="card-title fw-bold text-dark mt-1 text-truncate" title="@sp.TenSp">@sp.TenSp</h6>
-                            <p class="card-text text-muted small flex-grow-1" style="font-size: 0.8rem; line-height: 1.3;">
-                                @(sp.ThongSoKyThuat ?? "Chưa có thông số chi tiết")
-                            </p>
-                            <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
-                                <span class="fw-bold text-danger fs-6">@sp.GiaBan.ToString("N0") đ</span>
-                                <button type="button" class="btn btn-outline-primary btn-sm rounded-circle px-2 py-1" title="Thêm vào đơn">
-                                    <i class="bi bi-plus-lg"></i>
-                                </button>
+                    <div class="col">
+                        <div class="card product-card position-relative shadow-sm" onclick="addToCart(@sp.MaSp, '@Html.Raw(encodedName)', @priceInvariant, @sp.SoLuongTon)">
+                            @if (sp.SoLuongTon <= sp.NguongCanhBao)
+                            {
+                                <span class="badge bg-danger badge-stock"><i class="bi bi-exclamation-triangle"></i> Còn @sp.SoLuongTon</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success badge-stock">Còn @sp.SoLuongTon</span>
+                            }
+
+                            <div class="card-body d-flex flex-column">
+                                <span class="badge bg-light text-dark align-self-start mb-1 border">@sp.LoaiSanPham?.TenLoai - @sp.ThuongHieu?.TenTh</span>
+                                <h6 class="card-title fw-bold text-dark mt-1 text-truncate" title="@sp.TenSp">@sp.TenSp</h6>
+                                <p class="card-text text-muted small flex-grow-1" style="font-size: 0.8rem; line-height: 1.3;">
+                                    @(sp.ThongSoKyThuat ?? "Chưa có thông số chi tiết")
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                    <span class="fw-bold text-danger fs-6">@sp.GiaBan.ToString("N0") đ</span>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm px-2 py-1" title="Xem chi tiết (MH04)"
+                                                onclick="event.stopPropagation(); showProductDetail({ id: @sp.MaSp, code: '#SP@(sp.MaSp.ToString("D4"))', name: '@Html.Raw(encodedName)', cat: '@Html.Raw(encodedCat)', brand: '@Html.Raw(encodedBrand)', price: @priceInvariant, stock: @sp.SoLuongTon, specs: '@Html.Raw(encodedSpecs)', desc: '@Html.Raw(encodedDesc)', img: '@Html.Raw(encodedImg)' })">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" title="Thêm vào đơn">
+                                            <i class="bi bi-plus-lg"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            }
-        </div>
+                }
+            </div>
+        }
     </div>
 
     <!-- CỘT PHẢI: GIỎ HÀNG & THÔNG TIN THANH TOÁN (4 COLS) -->
     <div class="col-lg-4">
-        <div class="pos-card p-3 d-flex flex-column sticky-top" style="top: 80px; max-height: calc(100vh - 100px);">
+        <div class="pos-card p-3 d-flex flex-column sticky-top" style="top: 72px; max-height: calc(100vh - 90px); overflow-y: auto;">
             <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
                 <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-bag-check"></i> Đơn hàng tại quầy</h5>
                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearCart()">
@@ -75,7 +120,7 @@
                 </button>
             </div>
 
-            <!-- Khách hàng -->
+            <!-- Khách hàng + Thêm nhanh (UC05.03) -->
             <div class="mb-2">
                 <label class="form-label small fw-bold mb-1">Khách hàng</label>
                 <div class="input-group input-group-sm">
@@ -86,11 +131,14 @@
                             <option value="@c.MaKh">@c.HoTen - @c.Sdt</option>
                         }
                     </select>
+                    <button type="button" class="btn btn-outline-success" title="Thêm khách hàng mới" onclick="openQuickCustomerModal()">
+                        <i class="bi bi-person-plus"></i>
+                    </button>
                 </div>
             </div>
 
             <!-- Bảng danh sách hàng đã chọn -->
-            <div class="flex-grow-1 overflow-auto border rounded mb-2 p-1" style="min-height: 180px; max-height: 260px; background: #fafafa;">
+            <div class="flex-grow-1 overflow-auto border rounded mb-2 p-1" style="min-height: 160px; max-height: 230px; background: #fafafa;">
                 <table class="table table-sm align-middle mb-0" id="cartTable">
                     <thead class="table-light sticky-top">
                         <tr class="small text-muted">
@@ -101,7 +149,6 @@
                         </tr>
                     </thead>
                     <tbody id="cartBody">
-                        <!-- Render Javascript -->
                     </tbody>
                 </table>
                 <div id="emptyCartNotice" class="text-center text-muted py-4 small">
@@ -140,11 +187,11 @@
                 </div>
             </div>
 
-            <!-- Nhập tiền khách đưa (nếu là tiền mặt) -->
-            <div id="cashBox" class="mb-3">
+            <!-- Nhập tiền khách đưa (Tiền mặt) -->
+            <div id="cashBox" class="mb-2">
                 <div class="row g-1">
                     <div class="col-7">
-                        <input type="number" id="txtReceived" class="form-control form-control-sm" placeholder="Tiền khách đưa..." oninput="calcChange()">
+                        <input type="number" id="txtReceived" class="form-control form-control-sm" placeholder="Tiền khách đưa..." oninput="calcChange()" min="0">
                     </div>
                     <div class="col-5">
                         <div class="form-control form-control-sm bg-light text-end fw-semibold text-primary" id="lblChange">
@@ -154,10 +201,103 @@
                 </div>
             </div>
 
-            <!-- Nút bấm xác nhận thanh toán -->
-            <button type="button" class="btn btn-success w-100 py-2 fw-bold shadow" id="btnCheckout" onclick="processCheckout()">
-                <i class="bi bi-check-circle-fill me-1"></i> THANH TOÁN & IN HÓA ĐƠN
-            </button>
+            <!-- Mã giao dịch & Đối soát (Chuyển khoản / Thẻ) -->
+            <div id="traceBox" class="mb-2" style="display: none;">
+                <input type="text" id="txtTransactionTrace" class="form-control form-control-sm mb-1" placeholder="Mã giao dịch ngân hàng / Trace POS (nếu có)...">
+                <div class="form-check small">
+                    <input class="form-check-input" type="checkbox" id="chkNeedReconciliation">
+                    <label class="form-check-label text-warning fw-semibold" for="chkNeedReconciliation">
+                        Ghi nhận Chờ đối soát (chưa chốt Hoàn tất)
+                    </label>
+                </div>
+            </div>
+
+            <!-- Hai nút tách biệt UC03.01 & UC06.01 -->
+            <div class="d-grid gap-2 mt-1">
+                <button type="button" class="btn btn-outline-primary btn-sm fw-bold py-2" id="btnCreateOrder" onclick="createPendingOrder()">
+                    <i class="bi bi-file-earmark-plus me-1"></i> TẠO ĐƠN CHỜ THANH TOÁN
+                </button>
+                <button type="button" class="btn btn-success fw-bold py-2 shadow-sm" id="btnCheckout" onclick="processCheckout()">
+                    <i class="bi bi-check-circle-fill me-1"></i> THANH TOÁN & IN HÓA ĐƠN
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Chi Tiết Sản Phẩm (MH04) -->
+<div class="modal fade" id="productDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="pdTitle">Chi tiết sản phẩm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-4 text-center">
+                        <img id="pdImg" src="" alt="Hình sản phẩm" class="img-fluid rounded border bg-light" style="max-height: 220px; display: none;">
+                        <div id="pdNoImg" class="border rounded bg-light d-flex align-items-center justify-content-center text-muted" style="height: 200px;">
+                            <i class="bi bi-pc-display fs-1"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="small text-muted mb-1" id="pdMeta"></div>
+                        <h5 class="fw-bold text-dark" id="pdName"></h5>
+                        <div class="fs-4 fw-bold text-danger mb-2" id="pdPrice"></div>
+                        <div class="mb-2"><strong>Tồn kho khả dụng:</strong> <span id="pdStock" class="badge bg-success"></span></div>
+                        <div class="mb-2">
+                            <strong class="small">Thông số kỹ thuật:</strong>
+                            <div class="small bg-light p-2 rounded border mt-1" id="pdSpecs"></div>
+                        </div>
+                        <div>
+                            <strong class="small">Mô tả:</strong>
+                            <div class="small text-muted mt-1" id="pdDesc"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-primary fw-bold" id="pdAddBtn">
+                    <i class="bi bi-cart-plus me-1"></i> Thêm vào đơn
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Thêm Khách Hàng Nhanh (UC05.03) -->
+<div class="modal fade" id="quickCustomerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Thêm khách hàng mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">Họ và tên (*)</label>
+                    <input type="text" id="qcName" class="form-control" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">Số điện thoại (*)</label>
+                    <input type="text" id="qcPhone" class="form-control" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">Email</label>
+                    <input type="email" id="qcEmail" class="form-control" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">Địa chỉ</label>
+                    <input type="text" id="qcAddress" class="form-control" />
+                </div>
+                <div id="qcError" class="text-danger small"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-success fw-bold" onclick="saveQuickCustomer()">Lưu & Gắn vào đơn</button>
+            </div>
         </div>
     </div>
 </div>
@@ -168,6 +308,79 @@
     let subTotal = 0;
     let discount = 0;
     let finalTotal = 0;
+    let currentDetailProduct = null;
+
+    const pdModal = new bootstrap.Modal(document.getElementById('productDetailModal'));
+    const qcModal = new bootstrap.Modal(document.getElementById('quickCustomerModal'));
+
+    function showProductDetail(p) {
+        currentDetailProduct = p;
+        document.getElementById('pdTitle').innerText = `Chi tiết sản phẩm ${p.code}`;
+        document.getElementById('pdMeta').innerText = `${p.cat} • ${p.brand}`;
+        document.getElementById('pdName').innerText = p.name;
+        document.getElementById('pdPrice').innerText = p.price.toLocaleString() + ' đ';
+        document.getElementById('pdStock').innerText = p.stock + ' sản phẩm';
+        document.getElementById('pdSpecs').innerText = p.specs;
+        document.getElementById('pdDesc').innerText = p.desc;
+
+        const imgEl = document.getElementById('pdImg');
+        const noImgEl = document.getElementById('pdNoImg');
+        if (p.img && (p.img.startsWith('http') || p.img.startsWith('/'))) {
+            imgEl.src = p.img;
+            imgEl.style.display = 'inline-block';
+            noImgEl.style.display = 'none';
+        } else {
+            imgEl.style.display = 'none';
+            noImgEl.style.display = 'flex';
+        }
+
+        document.getElementById('pdAddBtn').onclick = () => {
+            addToCart(p.id, p.name, p.price, p.stock);
+            pdModal.hide();
+        };
+        pdModal.show();
+    }
+
+    function openQuickCustomerModal() {
+        document.getElementById('qcName').value = '';
+        document.getElementById('qcPhone').value = '';
+        document.getElementById('qcEmail').value = '';
+        document.getElementById('qcAddress').value = '';
+        document.getElementById('qcError').innerText = '';
+        qcModal.show();
+    }
+
+    function saveQuickCustomer() {
+        const payload = {
+            HoTen: document.getElementById('qcName').value,
+            Sdt: document.getElementById('qcPhone').value,
+            Email: document.getElementById('qcEmail').value,
+            DiaChi: document.getElementById('qcAddress').value
+        };
+
+        fetch('?handler=QuickAddCustomer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                document.getElementById('qcError').innerText = data.message;
+                return;
+            }
+            const select = document.getElementById('selectCustomer');
+            const opt = document.createElement('option');
+            opt.value = data.customer.id;
+            opt.text = data.customer.text;
+            select.appendChild(opt);
+            select.value = data.customer.id;
+            qcModal.hide();
+        })
+        .catch(() => {
+            document.getElementById('qcError').innerText = 'Lỗi kết nối máy chủ.';
+        });
+    }
 
     function addToCart(id, name, price, stock) {
         if (stock <= 0) {
@@ -226,6 +439,7 @@
             subTotal = 0;
             discount = 0;
             finalTotal = 0;
+            document.getElementById('lblVoucherCode').innerText = 'Không';
             updateSummaryUI();
             return;
         }
@@ -258,7 +472,6 @@
             tbody.appendChild(tr);
         });
 
-        // Đánh giá Voucher tự động thông qua AJAX API
         fetch(`?handler=EvaluateVoucher&total=${subTotal}`)
             .then(res => res.json())
             .then(data => {
@@ -289,12 +502,8 @@
 
     function onPaymentMethodChanged() {
         let method = document.querySelector('input[name="payMethod"]:checked').value;
-        let cashBox = document.getElementById('cashBox');
-        if (method === 'TienMat') {
-            cashBox.style.display = 'block';
-        } else {
-            cashBox.style.display = 'none';
-        }
+        document.getElementById('cashBox').style.display = method === 'TienMat' ? 'block' : 'none';
+        document.getElementById('traceBox').style.display = method === 'TienMat' ? 'none' : 'block';
     }
 
     function calcChange() {
@@ -306,8 +515,9 @@
         let change = received - finalTotal;
 
         let lbl = document.getElementById('lblChange');
-        if (received === 0) {
+        if (txt === '' || received === 0) {
             lbl.innerText = 'Thừa: 0 đ';
+            lbl.className = 'form-control form-control-sm bg-light text-end fw-semibold text-primary';
         } else if (change < 0) {
             lbl.innerText = 'Thiếu: ' + Math.abs(change).toLocaleString() + ' đ';
             lbl.className = 'form-control form-control-sm bg-light text-end fw-semibold text-danger';
@@ -317,30 +527,73 @@
         }
     }
 
+    function buildOrderPayload(receivedAmount, trace, markReconciliation) {
+        return {
+            CustomerId: parseInt(document.getElementById('selectCustomer').value) || 0,
+            PaymentMethod: document.querySelector('input[name="payMethod"]:checked').value,
+            ReceivedAmount: receivedAmount,
+            TransactionTrace: trace,
+            MarkForReconciliation: markReconciliation,
+            Notes: 'Bán tại quầy',
+            Items: cart.map(x => ({ ProductId: x.id, Quantity: x.quantity }))
+        };
+    }
+
+    function createPendingOrder() {
+        if (cart.length === 0) {
+            alert('Vui lòng chọn ít nhất 1 sản phẩm vào đơn!');
+            return;
+        }
+
+        let btn = document.getElementById('btnCreateOrder');
+        btn.disabled = true;
+
+        fetch('?handler=CreateOrder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildOrderPayload(0, null, false))
+        })
+        .then(r => r.json())
+        .then(result => {
+            btn.disabled = false;
+            if (result.success) {
+                alert(`Tạo đơn hàng ${result.orderCode} thành công (Chờ thanh toán, chưa trừ kho).`);
+                cart = [];
+                renderCart();
+            } else {
+                alert('Không thể tạo đơn: ' + result.message);
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            alert('Lỗi kết nối máy chủ: ' + err);
+        });
+    }
+
     function processCheckout() {
         if (cart.length === 0) {
             alert('Vui lòng chọn ít nhất 1 sản phẩm vào giỏ!');
             return;
         }
 
-        let customerId = parseInt(document.getElementById('selectCustomer').value) || 0;
         let method = document.querySelector('input[name="payMethod"]:checked').value;
-        let received = parseFloat(document.getElementById('txtReceived').value) || finalTotal;
+        let received = 0;
+        let trace = null;
+        let markReconciliation = false;
 
-        if (method === 'TienMat' && received < finalTotal) {
-            alert('Số tiền khách đưa chưa đủ để thanh toán!');
-            return;
+        if (method === 'TienMat') {
+            let raw = document.getElementById('txtReceived').value;
+            received = parseFloat(raw);
+            if (isNaN(received) || received < finalTotal) {
+                alert('Vui lòng nhập số tiền khách đưa lớn hơn hoặc bằng số tiền phải trả!');
+                document.getElementById('txtReceived').focus();
+                return;
+            }
+        } else {
+            received = finalTotal;
+            trace = document.getElementById('txtTransactionTrace').value.trim() || null;
+            markReconciliation = document.getElementById('chkNeedReconciliation').checked;
         }
-
-        let itemsPayload = cart.map(x => ({ ProductId: x.id, Quantity: x.quantity }));
-
-        let requestData = {
-            CustomerId: customerId,
-            PaymentMethod: method,
-            ReceivedAmount: received,
-            Notes: 'Bán tại quầy',
-            Items: itemsPayload
-        };
 
         let btn = document.getElementById('btnCheckout');
         btn.disabled = true;
@@ -348,10 +601,8 @@
 
         fetch('?handler=Checkout', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(requestData)
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildOrderPayload(received, trace, markReconciliation))
         })
         .then(async res => {
             btn.disabled = false;
@@ -365,9 +616,16 @@
 
             let result = await res.json();
             if (result.success) {
-                alert('Thanh toán thành công!');
-                window.open(result.invoiceUrl, '_blank');
+                if (result.isPendingReconciliation) {
+                    alert(result.message + `\nĐơn hàng ${result.orderCode} được lưu ở Quản lý đơn hàng.`);
+                } else {
+                    alert('Thanh toán thành công!');
+                    window.open(result.invoiceUrl, '_blank');
+                }
                 cart = [];
+                document.getElementById('txtReceived').value = '';
+                document.getElementById('txtTransactionTrace').value = '';
+                document.getElementById('chkNeedReconciliation').checked = false;
                 renderCart();
             } else {
                 alert('Thanh toán thất bại: ' + result.message);

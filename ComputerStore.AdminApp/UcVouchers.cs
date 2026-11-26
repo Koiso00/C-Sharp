@@ -1,10 +1,7 @@
 using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using ComputerStore.Services;
-using System;
 using System.Drawing;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ComputerStore.AdminApp
@@ -13,7 +10,8 @@ namespace ComputerStore.AdminApp
     {
         private DataGridView dgvVouchers = null!;
         private Button btnAdd = null!;
-        private Button btnToggleStatus = null!;
+        private Button btnDisable = null!;
+        private Button btnDetail = null!;
 
         public UcVouchers()
         {
@@ -41,20 +39,33 @@ namespace ComputerStore.AdminApp
             };
             btnAdd.Click += async (s, e) => await ShowAddVoucherDialogAsync();
 
-            btnToggleStatus = new Button
+            btnDetail = new Button
             {
-                Text = "Vô hiệu hóa / Kích hoạt",
+                Text = "Xem chi tiết",
                 Location = new Point(190, 14),
-                Size = new Size(170, 32),
+                Size = new Size(115, 32),
+                BackColor = Color.FromArgb(13, 202, 240),
+                ForeColor = Color.Black,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnDetail.Click += async (s, e) => await ShowVoucherDetailAsync();
+
+            btnDisable = new Button
+            {
+                Text = "Vô hiệu hóa mã",
+                Location = new Point(315, 14),
+                Size = new Size(140, 32),
                 BackColor = Color.FromArgb(220, 53, 69),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnToggleStatus.Click += async (s, e) => await DoToggleStatusAsync();
+            btnDisable.Click += async (s, e) => await DoDisableVoucherAsync();
 
-            pnlTop.Controls.AddRange(new Control[] { btnAdd, btnToggleStatus });
+            pnlTop.Controls.AddRange(new Control[] { btnAdd, btnDetail, btnDisable });
 
             dgvVouchers = new DataGridView
             {
@@ -68,6 +79,7 @@ namespace ComputerStore.AdminApp
                 RowHeadersVisible = false,
                 Font = new Font("Segoe UI", 9)
             };
+            dgvVouchers.DoubleClick += async (s, e) => await ShowVoucherDetailAsync();
 
             this.Controls.Add(dgvVouchers);
             this.Controls.Add(pnlTop);
@@ -94,7 +106,7 @@ namespace ComputerStore.AdminApp
                     Hiệu_Lực_Từ = v.NgayBatDau.ToString("dd/MM/yyyy"),
                     Hiệu_Lực_Đến = v.NgayKetThuc.ToString("dd/MM/yyyy"),
                     Đã_Dùng = $"{v.DaSuDung} / {v.SoLuong}",
-                    Trạng_Thái = v.TrangThai ? "Đang áp dụng" : "Vô hiệu"
+                    Trạng_Thái = v.TrangThai ? "Hoạt động" : "Vô hiệu"
                 }).ToList();
             }
             catch (Exception ex)
@@ -103,28 +115,64 @@ namespace ComputerStore.AdminApp
             }
         }
 
+        private async Task<KhuyenMai?> GetSelectedVoucherAsync()
+        {
+            if (dgvVouchers.SelectedRows.Count == 0)
+            {
+                MessageBox.Show("Vui lòng chọn một mã giảm giá.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
+
+            int id = (int)dgvVouchers.SelectedRows[0].Cells["MaKm"].Value;
+            using var context = new ComputerStoreContext();
+            var km = await context.KhuyenMais.FindAsync(id);
+            if (km == null)
+            {
+                MessageBox.Show("Mã giảm giá không còn tồn tại.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                await LoadDataAsync();
+            }
+            return km;
+        }
+
+        private async Task ShowVoucherDetailAsync()
+        {
+            var km = await GetSelectedVoucherAsync();
+            if (km == null) return;
+
+            string info = $"Mã voucher: {km.MaCode}\n" +
+                          $"Tên chương trình: {km.TenKm}\n" +
+                          $"Tỷ lệ giảm: {km.TyLeGiam}%\n" +
+                          $"Mức giảm tối đa: {(km.GiamToiDa.HasValue ? km.GiamToiDa.Value.ToString("N0") + " đ" : "Không giới hạn")}\n" +
+                          $"Giá trị đơn tối thiểu: {km.DonHangToiThieu:N0} đ\n" +
+                          $"Thời gian áp dụng: {km.NgayBatDau:dd/MM/yyyy HH:mm} - {km.NgayKetThuc:dd/MM/yyyy HH:mm}\n" +
+                          $"Lượt sử dụng: {km.DaSuDung} / {km.SoLuong}\n" +
+                          $"Trạng thái: {(km.TrangThai ? "Hoạt động" : "Vô hiệu")}";
+
+            MessageBox.Show(info, $"Điều kiện mã giảm giá {km.MaCode}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private async Task ShowAddVoucherDialogAsync()
         {
             var dlg = new Form
             {
                 Text = "Tạo mã giảm giá khuyến mãi mới",
-                Size = new Size(460, 480),
+                Size = new Size(460, 440),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
                 MinimizeBox = false
             };
 
-            var lblCode = new Label { Text = "Mã Voucher (viết hoa, không dấu):", Location = new Point(30, 15), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblCode = new Label { Text = "Mã Voucher (viết hoa, không dấu) (*):", Location = new Point(30, 15), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             var txtCode = new TextBox { Location = new Point(30, 37), Size = new Size(380, 25), CharacterCasing = CharacterCasing.Upper };
 
-            var lblName = new Label { Text = "Tên chương trình ưu đãi:", Location = new Point(30, 70), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblName = new Label { Text = "Tên chương trình ưu đãi (*):", Location = new Point(30, 70), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             var txtName = new TextBox { Location = new Point(30, 92), Size = new Size(380, 25) };
 
-            var lblRate = new Label { Text = "Tỷ lệ giảm (%):", Location = new Point(30, 125), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblRate = new Label { Text = "Tỷ lệ giảm (%) (*):", Location = new Point(30, 125), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             var numRate = new NumericUpDown { Location = new Point(30, 147), Size = new Size(180, 25), Minimum = 1, Maximum = 100, Value = 10 };
 
-            var lblMax = new Label { Text = "Giảm tối đa (VNĐ):", Location = new Point(230, 125), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblMax = new Label { Text = "Giảm tối đa (VNĐ, 0 = không GH):", Location = new Point(230, 125), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             var numMax = new NumericUpDown { Location = new Point(230, 147), Size = new Size(180, 25), Maximum = 100000000, Value = 500000 };
 
             var lblMin = new Label { Text = "Giá trị đơn tối thiểu (VNĐ):", Location = new Point(30, 180), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
@@ -142,13 +190,24 @@ namespace ComputerStore.AdminApp
             var btnSave = new Button
             {
                 Text = "TẠO MÃ GIẢM GIÁ",
-                Location = new Point(130, 330),
-                Size = new Size(190, 42),
+                Location = new Point(65, 320),
+                Size = new Size(185, 42),
                 BackColor = Color.FromArgb(25, 135, 84),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 10, FontStyle.Bold)
             };
+            var btnCancel = new Button
+            {
+                Text = "Hủy",
+                Location = new Point(265, 320),
+                Size = new Size(110, 42),
+                BackColor = Color.FromArgb(108, 117, 125),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold)
+            };
+            btnCancel.Click += (s, e) => dlg.Close();
 
             btnSave.Click += async (s, e) =>
             {
@@ -169,7 +228,7 @@ namespace ComputerStore.AdminApp
                     {
                         MaCode = txtCode.Text.Trim().ToUpper(),
                         TenKm = txtName.Text.Trim(),
-                        TyLeGiam = (int)numRate.Value,
+                        TyLeGiam = numRate.Value,
                         GiamToiDa = numMax.Value > 0 ? numMax.Value : null,
                         DonHangToiThieu = numMin.Value,
                         SoLuong = (int)numQty.Value,
@@ -194,28 +253,37 @@ namespace ComputerStore.AdminApp
                 }
             };
 
-            dlg.Controls.AddRange(new Control[] { lblCode, txtCode, lblName, txtName, lblRate, numRate, lblMax, numMax, lblMin, numMin, lblQty, numQty, lblStart, dtpStart, lblEnd, dtpEnd, btnSave });
+            dlg.Controls.AddRange(new Control[]
+            {
+                lblCode, txtCode, lblName, txtName, lblRate, numRate, lblMax, numMax,
+                lblMin, numMin, lblQty, numQty, lblStart, dtpStart, lblEnd, dtpEnd, btnSave, btnCancel
+            });
             dlg.ShowDialog(this);
         }
 
-        private async Task DoToggleStatusAsync()
+        private async Task DoDisableVoucherAsync()
         {
-            if (dgvVouchers.SelectedRows.Count == 0)
+            var km = await GetSelectedVoucherAsync();
+            if (km == null) return;
+
+            if (!km.TrangThai)
             {
-                MessageBox.Show("Vui lòng chọn một mã giảm giá.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Mã giảm giá '{km.MaCode}' hiện đã ở trạng thái Vô hiệu.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            int id = (int)dgvVouchers.SelectedRows[0].Cells["MaKm"].Value;
+            var confirm = MessageBox.Show(
+                $"Bạn có chắc chắn muốn vô hiệu hóa mã giảm giá '{km.MaCode}'?\n(Các đơn hàng đã lưu vẫn giữ nguyên dữ liệu lịch sử)",
+                "Xác nhận vô hiệu hóa",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (confirm != DialogResult.Yes) return;
+
             using var context = new ComputerStoreContext();
-            var km = await context.KhuyenMais.FindAsync(id);
-            if (km != null)
-            {
-                km.TrangThai = !km.TrangThai;
-                await context.SaveChangesAsync();
-                MessageBox.Show($"Đã {(km.TrangThai ? "kích hoạt" : "vô hiệu hóa")} mã '{km.MaCode}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                await LoadDataAsync();
-            }
+            var voucherService = new VoucherService(context);
+            var (succ, msg) = await voucherService.DisableVoucherAsync(km.MaKm);
+            MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            await LoadDataAsync();
         }
     }
 }

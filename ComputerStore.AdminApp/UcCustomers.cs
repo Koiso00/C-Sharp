@@ -2,10 +2,7 @@ using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using ComputerStore.Services;
 using Microsoft.EntityFrameworkCore;
-using System;
 using System.Drawing;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ComputerStore.AdminApp
@@ -35,16 +32,16 @@ namespace ComputerStore.AdminApp
             txtSearch = new TextBox
             {
                 Location = new Point(0, 15),
-                Size = new Size(240, 28),
+                Size = new Size(250, 28),
                 Font = new Font("Segoe UI", 10),
-                PlaceholderText = "Tìm theo tên, SĐT..."
+                PlaceholderText = "Tìm tên, SĐT, mã (#KH...)..."
             };
             txtSearch.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) await LoadDataAsync(); };
 
             var btnFilter = new Button
             {
                 Text = "Tìm",
-                Location = new Point(250, 14),
+                Location = new Point(260, 14),
                 Size = new Size(65, 30),
                 BackColor = Color.FromArgb(13, 110, 253),
                 ForeColor = Color.White,
@@ -57,7 +54,7 @@ namespace ComputerStore.AdminApp
             btnAdd = new Button
             {
                 Text = "+ Thêm",
-                Location = new Point(325, 14),
+                Location = new Point(335, 14),
                 Size = new Size(75, 30),
                 BackColor = Color.FromArgb(25, 135, 84),
                 ForeColor = Color.White,
@@ -70,7 +67,7 @@ namespace ComputerStore.AdminApp
             btnEdit = new Button
             {
                 Text = "Sửa",
-                Location = new Point(410, 14),
+                Location = new Point(420, 14),
                 Size = new Size(65, 30),
                 BackColor = Color.FromArgb(255, 193, 7),
                 ForeColor = Color.Black,
@@ -87,7 +84,7 @@ namespace ComputerStore.AdminApp
             btnDelete = new Button
             {
                 Text = "Xóa",
-                Location = new Point(485, 14),
+                Location = new Point(495, 14),
                 Size = new Size(65, 30),
                 BackColor = Color.FromArgb(220, 53, 69),
                 ForeColor = Color.White,
@@ -100,8 +97,8 @@ namespace ComputerStore.AdminApp
             btnHistory = new Button
             {
                 Text = "Xem Lịch Sử Mua",
-                Location = new Point(560, 14),
-                Size = new Size(130, 30),
+                Location = new Point(570, 14),
+                Size = new Size(135, 30),
                 BackColor = Color.FromArgb(108, 117, 125),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -139,7 +136,6 @@ namespace ComputerStore.AdminApp
                 var customerService = new CustomerService(context);
                 var list = await customerService.GetCustomersAsync(txtSearch.Text.Trim());
 
-                // Lấy kèm số đơn hàng đã mua
                 var customerIds = list.Select(c => c.MaKh).ToList();
                 var orderCounts = await context.DonHangs
                     .Where(d => d.MaKh.HasValue && customerIds.Contains(d.MaKh.Value))
@@ -150,6 +146,7 @@ namespace ComputerStore.AdminApp
                 dgvCustomers.DataSource = list.Select(c => new
                 {
                     c.MaKh,
+                    Mã_KH = "#KH" + c.MaKh.ToString("D4"),
                     Họ_Và_Tên = c.HoTen,
                     Số_Điện_Thoại = c.Sdt,
                     Email = c.Email ?? "-",
@@ -175,7 +172,13 @@ namespace ComputerStore.AdminApp
             int id = (int)dgvCustomers.SelectedRows[0].Cells["MaKh"].Value;
             using var context = new ComputerStoreContext();
             var customerService = new CustomerService(context);
-            return await customerService.GetCustomerByIdAsync(id);
+            var cust = await customerService.GetCustomerByIdAsync(id);
+            if (cust == null)
+            {
+                MessageBox.Show("Hồ sơ khách hàng không còn tồn tại.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                await LoadDataAsync();
+            }
+            return cust;
         }
 
         private async Task ShowAddEditDialogAsync(KhachHang? c)
@@ -184,35 +187,49 @@ namespace ComputerStore.AdminApp
             var dlg = new Form
             {
                 Text = isNew ? "Thêm khách hàng mới" : "Chỉnh sửa thông tin khách hàng",
-                Size = new Size(420, 390),
+                Size = new Size(430, 470),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
                 MinimizeBox = false
             };
 
-            var lblName = new Label { Text = "Họ và tên:", Location = new Point(30, 20), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtName = new TextBox { Text = c?.HoTen ?? "", Location = new Point(30, 42), Size = new Size(340, 25) };
+            var lblName = new Label { Text = "Họ và tên (*):", Location = new Point(30, 20), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var txtName = new TextBox { Text = c?.HoTen ?? "", Location = new Point(30, 42), Size = new Size(350, 25) };
 
-            var lblPhone = new Label { Text = "Số điện thoại:", Location = new Point(30, 75), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtPhone = new TextBox { Text = c?.Sdt ?? "", Location = new Point(30, 97), Size = new Size(340, 25) };
+            var lblPhone = new Label { Text = "Số điện thoại (*):", Location = new Point(30, 75), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var txtPhone = new TextBox { Text = c?.Sdt ?? "", Location = new Point(30, 97), Size = new Size(350, 25) };
 
             var lblEmail = new Label { Text = "Email:", Location = new Point(30, 130), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtEmail = new TextBox { Text = c?.Email ?? "", Location = new Point(30, 152), Size = new Size(340, 25) };
+            var txtEmail = new TextBox { Text = c?.Email ?? "", Location = new Point(30, 152), Size = new Size(350, 25) };
 
             var lblAddress = new Label { Text = "Địa chỉ:", Location = new Point(30, 185), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtAddress = new TextBox { Text = c?.DiaChi ?? "", Location = new Point(30, 207), Size = new Size(340, 25) };
+            var txtAddress = new TextBox { Text = c?.DiaChi ?? "", Location = new Point(30, 207), Size = new Size(350, 25) };
+
+            var lblNote = new Label { Text = "Ghi chú:", Location = new Point(30, 240), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var txtNote = new TextBox { Text = c?.GhiChu ?? "", Location = new Point(30, 262), Size = new Size(350, 55), Multiline = true };
 
             var btnSave = new Button
             {
                 Text = "LƯU KHÁCH HÀNG",
-                Location = new Point(110, 260),
-                Size = new Size(180, 42),
+                Location = new Point(65, 345),
+                Size = new Size(165, 40),
                 BackColor = Color.FromArgb(13, 110, 253),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
+            var btnCancel = new Button
+            {
+                Text = "Hủy",
+                Location = new Point(245, 345),
+                Size = new Size(100, 40),
+                BackColor = Color.FromArgb(108, 117, 125),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+            };
+            btnCancel.Click += (s, e) => dlg.Close();
 
             btnSave.Click += async (s, e) =>
             {
@@ -236,7 +253,8 @@ namespace ComputerStore.AdminApp
                             HoTen = txtName.Text.Trim(),
                             Sdt = txtPhone.Text.Trim(),
                             Email = string.IsNullOrWhiteSpace(txtEmail.Text) ? null : txtEmail.Text.Trim(),
-                            DiaChi = string.IsNullOrWhiteSpace(txtAddress.Text) ? null : txtAddress.Text.Trim()
+                            DiaChi = string.IsNullOrWhiteSpace(txtAddress.Text) ? null : txtAddress.Text.Trim(),
+                            GhiChu = string.IsNullOrWhiteSpace(txtNote.Text) ? null : txtNote.Text.Trim()
                         };
                         var (succ, msg, _) = await customerService.AddCustomerAsync(newC);
                         MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
@@ -248,6 +266,7 @@ namespace ComputerStore.AdminApp
                         c.Sdt = txtPhone.Text.Trim();
                         c.Email = string.IsNullOrWhiteSpace(txtEmail.Text) ? null : txtEmail.Text.Trim();
                         c.DiaChi = string.IsNullOrWhiteSpace(txtAddress.Text) ? null : txtAddress.Text.Trim();
+                        c.GhiChu = string.IsNullOrWhiteSpace(txtNote.Text) ? null : txtNote.Text.Trim();
 
                         var (succ, msg) = await customerService.UpdateCustomerAsync(c);
                         MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
@@ -262,7 +281,11 @@ namespace ComputerStore.AdminApp
                 }
             };
 
-            dlg.Controls.AddRange(new Control[] { lblName, txtName, lblPhone, txtPhone, lblEmail, txtEmail, lblAddress, txtAddress, btnSave });
+            dlg.Controls.AddRange(new Control[]
+            {
+                lblName, txtName, lblPhone, txtPhone, lblEmail, txtEmail,
+                lblAddress, txtAddress, lblNote, txtNote, btnSave, btnCancel
+            });
             dlg.ShowDialog(this);
         }
 
@@ -287,24 +310,17 @@ namespace ComputerStore.AdminApp
             if (cust == null) return;
 
             using var context = new ComputerStoreContext();
-            var orders = await context.DonHangs
-                .Where(d => d.MaKh == cust.MaKh)
-                .OrderByDescending(d => d.NgayDat)
-                .Select(d => new
-                {
-                    Mã_Đơn = "#DH" + d.MaDh.ToString("D5"),
-                    Ngày_Đặt = d.NgayDat.ToString("dd/MM/yyyy HH:mm"),
-                    Tổng_Tiền = d.TongTien.ToString("N0") + " đ",
-                    Trạng_Thái = d.TrangThai,
-                    Phương_Thức = d.PhuongThucThanhToan
-                }).ToListAsync();
+            var customerService = new CustomerService(context);
+            var orders = await customerService.GetCustomerOrdersAsync(cust.MaKh);
 
             var dlg = new Form
             {
                 Text = $"Lịch sử mua hàng - Khách hàng: {cust.HoTen} ({cust.Sdt})",
-                Size = new Size(650, 420),
+                Size = new Size(760, 470),
                 StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false
             };
 
             var dgv = new DataGridView
@@ -312,13 +328,57 @@ namespace ComputerStore.AdminApp
                 Dock = DockStyle.Fill,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = Color.WhiteSmoke,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
                 ReadOnly = true,
                 AllowUserToAddRows = false,
                 RowHeadersVisible = false,
-                DataSource = orders
+                DataSource = orders.Select(d => new
+                {
+                    d.MaDh,
+                    Mã_Đơn = "#DH" + d.MaDh.ToString("D5"),
+                    Ngày_Đặt = d.NgayDat.ToString("dd/MM/yyyy HH:mm"),
+                    Nhân_Viên = d.NguoiDung?.HoTen ?? "-",
+                    Tổng_Tiền = d.TongTien.ToString("N0") + " đ",
+                    Trạng_Thái = AdminDialogs.FormatOrderStatus(d.TrangThai),
+                    Phương_Thức = AdminDialogs.FormatPaymentMethod(d.PhuongThucThanhToan)
+                }).ToList()
             };
 
+            var pnlBottom = new Panel { Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(10) };
+            var lblHint = new Label
+            {
+                Text = orders.Any() ? "Chọn một đơn hàng và nhấn 'Xem chi tiết đơn' (hoặc nhấp đúp) để xem sản phẩm & thanh toán." : "Khách hàng chưa có đơn hàng nào.",
+                Location = new Point(12, 16),
+                AutoSize = true,
+                ForeColor = Color.DimGray
+            };
+            var btnOrderDetail = new Button
+            {
+                Text = "Xem chi tiết đơn",
+                Location = new Point(590, 9),
+                Size = new Size(140, 32),
+                BackColor = Color.FromArgb(13, 110, 253),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                Enabled = orders.Any()
+            };
+
+            void OpenSelectedOrder()
+            {
+                if (dgv.SelectedRows.Count == 0) return;
+                int maDh = (int)dgv.SelectedRows[0].Cells["MaDh"].Value;
+                var ord = orders.FirstOrDefault(o => o.MaDh == maDh);
+                if (ord != null) AdminDialogs.ShowOrderDetailDialog(dlg, ord);
+            }
+
+            btnOrderDetail.Click += (s, e) => OpenSelectedOrder();
+            dgv.DoubleClick += (s, e) => OpenSelectedOrder();
+
+            pnlBottom.Controls.AddRange(new Control[] { lblHint, btnOrderDetail });
             dlg.Controls.Add(dgv);
+            dlg.Controls.Add(pnlBottom);
             dlg.ShowDialog(this);
         }
     }

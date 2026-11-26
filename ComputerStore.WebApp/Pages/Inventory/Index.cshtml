@@ -14,7 +14,7 @@
         <div class="col-md-6">
             <div class="input-group">
                 <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Nhập tên máy tính..." />
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Nhập tên hoặc mã SP (#SP...)..." />
             </div>
         </div>
         <div class="col-md-4 d-flex align-items-center">
@@ -45,6 +45,12 @@
                 </tr>
             </thead>
             <tbody>
+                @if (!Model.InventoryItems.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Không tìm thấy sản phẩm phù hợp.</td>
+                    </tr>
+                }
                 @foreach (var sp in Model.InventoryItems)
                 {
                     bool isWarning = sp.SoLuongTon <= sp.NguongCanhBao;

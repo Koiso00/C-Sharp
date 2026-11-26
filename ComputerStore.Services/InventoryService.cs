@@ -1,6 +1,7 @@
 using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ComputerStore.Services
 {
@@ -13,18 +14,32 @@ namespace ComputerStore.Services
             _context = context;
         }
 
-        // UC09.01 - Tra cứu tồn kho
-        public async Task<List<SanPham>> GetInventoryListAsync(string? keyword = null, bool warningOnly = false)
+        private async Task<IDbContextTransaction?> BeginTransactionIfSupportedAsync()
+        {
+            return _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync()
+                : null;
+        }
+
+        // UC09.01 - Tra cứu tồn kho (theo tên hoặc mã sản phẩm)
+        public async Task<List<SanPham>> GetInventoryListAsync(string? keyword = null, bool warningOnly = false, bool activeOnly = false)
         {
             var query = _context.SanPhams
                 .Include(s => s.LoaiSanPham)
                 .Include(s => s.ThuongHieu)
                 .AsQueryable();
 
+            if (activeOnly)
+            {
+                query = query.Where(s => s.TrangThai);
+            }
+
             if (!string.IsNullOrWhiteSpace(keyword))
             {
                 string kw = keyword.Trim().ToLower();
-                query = query.Where(s => s.TenSp.ToLower().Contains(kw));
+                bool hasCodeId = ValidationHelper.TryParseCodeId(keyword, "SP", out int productId);
+                query = query.Where(s => s.TenSp.ToLower().Contains(kw) ||
+                                         (hasCodeId && s.MaSp == productId));
             }
 
             if (warningOnly)
@@ -59,10 +74,10 @@ namespace ComputerStore.Services
             return (true, "Đã cập nhật ngưỡng cảnh báo.");
         }
 
-        // UC09.04 - Thêm phiếu nhập kho & Tự động tăng tồn kho (Transaction)
+        // UC09.04 - Thêm phiếu nhập kho & Tự động tăng tồn kho (Transaction + Giá vốn bình quân)
         public async Task<(bool Success, string Message, int ReceiptId)> CreateImportReceiptAsync(
-            int staffId, 
-            int supplierId, 
+            int staffId,
+            int supplierId,
             List<(int ProductId, int Quantity, decimal ImportPrice)> items)
         {
             if (items == null || !items.Any())
@@ -70,7 +85,25 @@ namespace ComputerStore.Services
                 return (false, "Phiếu nhập phải có ít nhất một sản phẩm.", 0);
             }
 
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            var staffExists = await _context.NguoiDungs.AnyAsync(u => u.MaNd == staffId && u.TrangThai);
+            if (!staffExists)
+            {
+                return (false, "Tài khoản người lập phiếu không hợp lệ.", 0);
+            }
+
+            var supplierExists = await _context.NhaCungCaps.AnyAsync(n => n.MaNcc == supplierId);
+            if (!supplierExists)
+            {
+                return (false, "Nhà cung cấp không tồn tại.", 0);
+            }
+
+            foreach (var item in items)
+            {
+                if (item.Quantity <= 0) return (false, "Số lượng nhập phải lớn hơn 0.", 0);
+                if (item.ImportPrice < 0) return (false, "Đơn giá nhập không được âm.", 0);
+            }
+
+            using var transaction = await BeginTransactionIfSupportedAsync();
             try
             {
                 var receipt = new PhieuNhap
@@ -78,9 +111,9 @@ namespace ComputerStore.Services
                     MaNd = staffId,
                     MaNcc = supplierId,
                     NgayNhap = DateTime.Now,
-                    TrangThai = "HoanTat",
                     TongTien = 0
                 };
+                receipt.ChotPhieu();
 
                 _context.PhieuNhaps.Add(receipt);
                 await _context.SaveChangesAsync(); // Lấy MaPn
@@ -89,26 +122,12 @@ namespace ComputerStore.Services
 
                 foreach (var item in items)
                 {
-                    if (item.Quantity <= 0)
-                    {
-                        await transaction.RollbackAsync();
-                        return (false, "Số lượng nhập phải lớn hơn 0.", 0);
-                    }
-                    if (item.ImportPrice < 0)
-                    {
-                        await transaction.RollbackAsync();
-                        return (false, "Đơn giá nhập không được âm.", 0);
-                    }
-
                     var sp = await _context.SanPhams.FindAsync(item.ProductId);
                     if (sp == null)
                     {
-                        await transaction.RollbackAsync();
-                        return (false, $"Sản phẩm ID {item.ProductId} không tồn tại.", 0);
+                        if (transaction != null) await transaction.RollbackAsync();
+                        return (false, $"Sản phẩm ID {item.ProductId} không tồn tại trong hệ thống.", 0);
                     }
-
-                    decimal lineTotal = item.Quantity * item.ImportPrice;
-                    total += lineTotal;
 
                     // Thêm dòng chi tiết
                     var detail = new ChiTietPhieuNhap
@@ -116,32 +135,31 @@ namespace ComputerStore.Services
                         MaPn = receipt.MaPn,
                         MaSp = item.ProductId,
                         SoLuong = item.Quantity,
-                        DonGiaNhap = item.ImportPrice,
-                        ThanhTien = lineTotal
+                        DonGiaNhap = item.ImportPrice
                     };
+                    total += detail.TinhThanhTien();
                     _context.ChiTietPhieuNhaps.Add(detail);
 
+                    // Cập nhật giá vốn bình quân gia quyền trước khi cộng tồn kho
+                    sp.CapNhatGiaVonBinhQuan(item.ImportPrice, item.Quantity);
                     // Tăng tồn kho thực tế đúng 1 lần
-                    sp.SoLuongTon += item.Quantity;
-
-                    // Cập nhật giá vốn mới nhất hoặc bình quân
-                    sp.GiaVon = item.ImportPrice;
+                    sp.CapNhatTonKho(item.Quantity);
                     // Tự động tính lại giá bán gợi ý nếu có tỷ lệ lợi nhuận
                     if (sp.TyLeLoiNhuan > 0)
                     {
-                        sp.GiaBan = sp.GiaVon * (1 + sp.TyLeLoiNhuan);
+                        sp.TinhGiaBan();
                     }
                 }
 
                 receipt.TongTien = total;
                 await _context.SaveChangesAsync();
 
-                await transaction.CommitAsync();
+                if (transaction != null) await transaction.CommitAsync();
                 return (true, "Tạo phiếu nhập và cập nhật tồn kho thành công.", receipt.MaPn);
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync();
+                if (transaction != null) await transaction.RollbackAsync();
                 return (false, $"Lỗi nhập kho: {ex.Message}", 0);
             }
         }

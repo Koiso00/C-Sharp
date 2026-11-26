@@ -25,10 +25,17 @@ namespace ComputerStore.Services
         public async Task<(bool Success, string Message, int VoucherId)> CreateVoucherAsync(KhuyenMai km)
         {
             if (string.IsNullOrWhiteSpace(km.MaCode)) return (false, "Mã code không được để trống.", 0);
-            if (km.TyLeGiam <= 0 || km.TyLeGiam > 100) return (false, "Tỷ lệ giảm phải từ 1% đến 100%.", 0);
+            if (string.IsNullOrWhiteSpace(km.TenKm)) return (false, "Tên chương trình không được để trống.", 0);
+            if (km.TyLeGiam <= 0 || km.TyLeGiam > 100) return (false, "Tỷ lệ giảm phải lớn hơn 0% và tối đa 100%.", 0);
+            if (km.GiamToiDa.HasValue && km.GiamToiDa.Value < 0) return (false, "Mức giảm tối đa không được âm.", 0);
+            if (km.DonHangToiThieu < 0) return (false, "Giá trị đơn hàng tối thiểu không được âm.", 0);
+            if (km.SoLuong <= 0) return (false, "Số lượng mã phát hành phải lớn hơn 0.", 0);
             if (km.NgayBatDau > km.NgayKetThuc) return (false, "Ngày bắt đầu không được lớn hơn ngày kết thúc.", 0);
 
             km.MaCode = km.MaCode.Trim().ToUpper();
+            km.TenKm = km.TenKm.Trim();
+            km.DaSuDung = 0;
+
             bool existed = await _context.KhuyenMais.AnyAsync(k => k.MaCode == km.MaCode);
             if (existed) return (false, "Mã giảm giá này đã tồn tại trên hệ thống.", 0);
 
@@ -43,9 +50,12 @@ namespace ComputerStore.Services
             var km = await _context.KhuyenMais.FindAsync(id);
             if (km == null) return (false, "Mã giảm giá không tồn tại.");
 
+            if (!km.TrangThai)
+                return (false, $"Mã giảm giá '{km.MaCode}' hiện đã ở trạng thái vô hiệu.");
+
             km.TrangThai = false;
             await _context.SaveChangesAsync();
-            return (true, "Đã vô hiệu hóa mã giảm giá.");
+            return (true, $"Đã vô hiệu hóa mã giảm giá '{km.MaCode}'.");
         }
 
         // Tự động kiểm tra & tìm mã giảm giá tối ưu cho đơn hàng (Lập đơn POS)

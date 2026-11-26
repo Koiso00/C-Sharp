@@ -12,15 +12,26 @@ namespace ComputerStore.AdminApp
         {
             ApplicationConfiguration.Initialize();
 
-            using var context = new ComputerStoreContext();
-            var authService = new AuthService(context);
-
-            // Mở form đăng nhập
-            using var loginForm = new FormLogin(authService);
-            if (loginForm.ShowDialog() == DialogResult.OK && loginForm.LoggedInUser != null)
+            while (true)
             {
+                using var context = new ComputerStoreContext();
+                var authService = new AuthService(context);
+
+                // Mở form đăng nhập
+                using var loginForm = new FormLogin(authService);
+                if (loginForm.ShowDialog() != DialogResult.OK || loginForm.LoggedInUser == null)
+                {
+                    break;
+                }
+
                 // Đăng nhập thành công -> Mở Form Dashboard Quản trị
-                Application.Run(new FormMain(loginForm.LoggedInUser));
+                using var mainForm = new FormMain(loginForm.LoggedInUser);
+                Application.Run(mainForm);
+
+                if (!mainForm.IsLoggedOut)
+                {
+                    break;
+                }
             }
         }
     }

@@ -1,0 +1,218 @@
+@page
+@model ComputerStore.WebApp.Pages.Customers.IndexModel
+@{
+    ViewData["Title"] = "Quản lý khách hàng";
+}
+
+<div class="pos-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h4 class="fw-bold text-primary mb-0"><i class="bi bi-people me-2"></i> Danh Sách Khách Hàng</h4>
+        <button type="button" class="btn btn-success fw-bold" onclick="openCustomerModal(null)">
+            <i class="bi bi-person-plus me-1"></i> Thêm khách hàng mới
+        </button>
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        bool isSuccess = (bool)(TempData["IsSuccess"] ?? false);
+        <div class="alert @(isSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show" role="alert">
+            @TempData["Message"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tìm theo họ tên, SĐT hoặc mã (#KH...)..." />
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100 fw-bold">Tìm kiếm</button>
+        </div>
+        <div class="col-md-2">
+            <a asp-page="/Customers/Index" class="btn btn-outline-secondary w-100">Đặt lại</a>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã KH</th>
+                    <th>Họ và tên</th>
+                    <th>Số điện thoại</th>
+                    <th>Email</th>
+                    <th>Địa chỉ</th>
+                    <th>Ghi chú</th>
+                    <th class="text-center">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Customers.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Không tìm thấy khách hàng.</td>
+                    </tr>
+                }
+                @foreach (var c in Model.Customers)
+                {
+                    <tr>
+                        <td class="fw-bold">#KH@c.MaKh.ToString("D4")</td>
+                        <td class="fw-semibold">@c.HoTen</td>
+                        <td>@c.Sdt</td>
+                        <td>@(c.Email ?? "-")</td>
+                        <td>@(c.DiaChi ?? "-")</td>
+                        <td class="small text-muted">@(c.GhiChu ?? "-")</td>
+                        <td class="text-center text-nowrap">
+                            <button type="button" class="btn btn-outline-warning btn-sm me-1"
+                                    onclick="openCustomerModal({ id: @c.MaKh, hoTen: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.HoTen))', sdt: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.Sdt))', email: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.Email ?? ""))', diaChi: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.DiaChi ?? ""))', ghiChu: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.GhiChu ?? ""))' })">
+                                <i class="bi bi-pencil-square"></i> Sửa
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-sm"
+                                    onclick="openHistoryModal(@c.MaKh, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(c.HoTen))')">
+                                <i class="bi bi-clock-history"></i> Lịch sử mua
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Thêm / Sửa Khách hàng -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" id="customerForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="customerModalTitle">Thêm khách hàng</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="MaKh" id="custId" value="0" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Họ và tên (*)</label>
+                        <input type="text" name="HoTen" id="custName" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Số điện thoại (*)</label>
+                        <input type="text" name="Sdt" id="custPhone" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Email</label>
+                        <input type="email" name="Email" id="custEmail" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Địa chỉ</label>
+                        <input type="text" name="DiaChi" id="custAddress" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Ghi chú</label>
+                        <textarea name="GhiChu" id="custNote" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Lưu thông tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Lịch sử mua hàng (trong phạm vi đơn Nhân viên lập) -->
+<div class="modal fade" id="historyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="historyModalTitle">Lịch sử mua hàng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">
+                    <i class="bi bi-shield-check"></i> Chỉ hiển thị các đơn hàng thuộc phạm vi bạn lập (UC05.02).
+                </p>
+                <div id="historyContent">Đang tải...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const custModal = new bootstrap.Modal(document.getElementById('customerModal'));
+    const histModal = new bootstrap.Modal(document.getElementById('historyModal'));
+
+    function openCustomerModal(c) {
+        const form = document.getElementById('customerForm');
+        if (c) {
+            document.getElementById('customerModalTitle').innerText = 'Chỉnh sửa khách hàng';
+            form.action = '?handler=Edit';
+            document.getElementById('custId').value = c.id;
+            document.getElementById('custName').value = c.hoTen;
+            document.getElementById('custPhone').value = c.sdt;
+            document.getElementById('custEmail').value = c.email;
+            document.getElementById('custAddress').value = c.diaChi;
+            document.getElementById('custNote').value = c.ghiChu;
+        } else {
+            document.getElementById('customerModalTitle').innerText = 'Thêm khách hàng mới';
+            form.action = '?handler=Add';
+            document.getElementById('custId').value = 0;
+            document.getElementById('custName').value = '';
+            document.getElementById('custPhone').value = '';
+            document.getElementById('custEmail').value = '';
+            document.getElementById('custAddress').value = '';
+            document.getElementById('custNote').value = '';
+        }
+        custModal.show();
+    }
+
+    function openHistoryModal(customerId, customerName) {
+        document.getElementById('historyModalTitle').innerText = `Lịch sử mua hàng - ${customerName}`;
+        const container = document.getElementById('historyContent');
+        container.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm"></div> Đang tải...</div>';
+        histModal.show();
+
+        fetch(`?handler=History&id=${customerId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success || !data.orders || data.orders.length === 0) {
+                    container.innerHTML = '<div class="alert alert-light text-center text-muted mb-0">Khách hàng chưa có đơn hàng nào do bạn lập.</div>';
+                    return;
+                }
+
+                let html = '<div class="accordion" id="histAcc">';
+                data.orders.forEach((o, idx) => {
+                    let badge = o.trangThai === 'HoanTat' ? 'bg-success' : (o.trangThai === 'ChoThanhToan' ? 'bg-warning text-dark' : 'bg-secondary');
+                    let itemsHtml = o.items.map(i => `<li>${i.tenSp} x<strong>${i.soLuong}</strong> (${i.donGia.toLocaleString()} đ) = <strong>${i.thanhTien.toLocaleString()} đ</strong></li>`).join('');
+                    html += `
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#ord${idx}">
+                                    <span class="fw-bold me-2">${o.maDonText}</span>
+                                    <span class="small text-muted me-3">${o.ngayDat}</span>
+                                    <span class="badge ${badge} me-3">${o.trangThaiText}</span>
+                                    <span class="fw-bold text-danger ms-auto me-2">${o.tongTien.toLocaleString()} đ</span>
+                                </button>
+                            </h2>
+                            <div id="ord${idx}" class="accordion-collapse collapse" data-bs-parent="#histAcc">
+                                <div class="accordion-body small">
+                                    <div><strong>Phương thức:</strong> ${o.phuongThuc} | <strong>Giảm giá:</strong> -${o.tienGiamGia.toLocaleString()} đ</div>
+                                    <ul class="mt-2 mb-0">${itemsHtml}</ul>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            })
+            .catch(() => {
+                container.innerHTML = '<div class="alert alert-danger">Không thể tải lịch sử mua hàng.</div>';
+            });
+    }
+</script>
+}

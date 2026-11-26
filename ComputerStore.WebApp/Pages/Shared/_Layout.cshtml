@@ -47,6 +47,9 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="d-flex flex-column min-vh-100">
+    @{
+        var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+    }
     <!-- Navbar Header -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow-sm">
         <div class="container-fluid px-3">
@@ -59,20 +62,31 @@
             <div class="collapse navbar-collapse" id="navContent">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                     <li class="nav-item">
-                        <a class="nav-link active fw-semibold" asp-page="/Pos/Index"><i class="bi bi-cart3 me-1"></i> Bán Hàng (POS)</a>
+                        <a class="nav-link @(currentPage.StartsWith("/Pos") ? "active fw-semibold" : "text-white-50")" asp-page="/Pos/Index">
+                            <i class="bi bi-cart3 me-1"></i> Bán Hàng (POS)
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-white-50" asp-page="/Orders/Index"><i class="bi bi-receipt me-1"></i> Quản Lý Đơn Hàng</a>
+                        <a class="nav-link @(currentPage.StartsWith("/Orders") ? "active fw-semibold" : "text-white-50")" asp-page="/Orders/Index">
+                            <i class="bi bi-receipt me-1"></i> Quản Lý Đơn Hàng
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-white-50" asp-page="/Inventory/Index"><i class="bi bi-boxes me-1"></i> Tra Cứu Kho</a>
+                        <a class="nav-link @(currentPage.StartsWith("/Customers") ? "active fw-semibold" : "text-white-50")" asp-page="/Customers/Index">
+                            <i class="bi bi-people me-1"></i> Khách Hàng
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(currentPage.StartsWith("/Inventory") ? "active fw-semibold" : "text-white-50")" asp-page="/Inventory/Index">
+                            <i class="bi bi-boxes me-1"></i> Tra Cứu Kho
+                        </a>
                     </li>
                 </ul>
                 <div class="d-flex align-items-center text-white">
-                    <span class="me-3 small">
-                        <i class="bi bi-person-circle fs-5 align-middle me-1"></i> 
-                        NV Bán Hàng: <strong>@User.Identity?.Name</strong>
-                    </span>
+                    <a asp-page="/Account/Profile" class="text-white text-decoration-none me-3 small" title="Thông tin cá nhân & Đổi mật khẩu">
+                        <i class="bi bi-person-circle fs-5 align-middle me-1"></i>
+                        NV: <strong>@User.Identity?.Name</strong>
+                    </a>
                     <a asp-page="/Logout" class="btn btn-outline-light btn-sm fw-bold">
                         <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
                     </a>

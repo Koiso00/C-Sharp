@@ -72,7 +72,7 @@ namespace ComputerStore.AdminApp
                 Location = new Point(40, 170),
                 Size = new Size(320, 30),
                 Font = new Font("Segoe UI", 11),
-                Text = "admin@computerstore.com"
+                PlaceholderText = "admin@computerstore.com hoặc SĐT"
             };
 
             var lblPass = new Label
@@ -89,7 +89,7 @@ namespace ComputerStore.AdminApp
                 Size = new Size(320, 30),
                 Font = new Font("Segoe UI", 11),
                 UseSystemPasswordChar = true,
-                Text = "admin123"
+                PlaceholderText = "Nhập mật khẩu..."
             };
 
             lblError = new Label
@@ -129,6 +129,21 @@ namespace ComputerStore.AdminApp
         private async Task DoLoginAsync()
         {
             lblError.Text = "";
+
+            if (string.IsNullOrWhiteSpace(txtUsername.Text))
+            {
+                lblError.Text = "Vui lòng nhập tài khoản (Email hoặc SĐT).";
+                txtUsername.Focus();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtPassword.Text))
+            {
+                lblError.Text = "Vui lòng nhập mật khẩu.";
+                txtPassword.Focus();
+                return;
+            }
+
             btnLogin.Enabled = false;
             btnLogin.Text = "Đang kiểm tra...";
 

@@ -37,7 +37,9 @@ namespace ComputerStore.Core.Entities
             TrangThai = true;
         }
 
-        public void DatLaiMatKhau(string defaultPassword = "123")
+        public const string DefaultResetPassword = "123456";
+
+        public void DatLaiMatKhau(string defaultPassword = DefaultResetPassword)
         {
             DoiMatKhau(defaultPassword);
         }

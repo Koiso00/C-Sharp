@@ -1,6 +1,7 @@
 using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ComputerStore.Services
 {
@@ -13,6 +14,13 @@ namespace ComputerStore.Services
         {
             _context = context;
             _voucherService = voucherService;
+        }
+
+        private async Task<IDbContextTransaction?> BeginTransactionIfSupportedAsync()
+        {
+            return _context.Database.IsRelational()
+                ? await _context.Database.BeginTransactionAsync()
+                : null;
         }
 
         // UC03.01 - Lập đơn hàng tại quầy (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
@@ -28,85 +36,138 @@ namespace ComputerStore.Services
                 return (false, "Đơn hàng phải có ít nhất một sản phẩm.", null);
             }
 
-            // 1. Kiểm tra tồn kho khả dụng
-            foreach (var item in items)
+            if (!ValidationHelper.IsValidPaymentMethod(paymentMethod))
             {
-                if (item.Quantity <= 0) return (false, "Số lượng mua phải lớn hơn 0.", null);
+                return (false, "Phương thức thanh toán không hợp lệ.", null);
+            }
 
+            var staff = await _context.NguoiDungs.FindAsync(staffId);
+            if (staff == null || !staff.TrangThai)
+            {
+                return (false, "Tài khoản nhân viên không hợp lệ hoặc đang bị khóa.", null);
+            }
+
+            if (customerId.HasValue && customerId.Value > 0)
+            {
+                bool customerExists = await _context.KhachHangs.AnyAsync(c => c.MaKh == customerId.Value);
+                if (!customerExists)
+                {
+                    return (false, "Khách hàng không tồn tại.", null);
+                }
+            }
+            else
+            {
+                customerId = null;
+            }
+
+            if (items.Any(i => i.Quantity <= 0))
+            {
+                return (false, "Số lượng mua phải lớn hơn 0.", null);
+            }
+
+            // Gộp các dòng trùng ProductId để kiểm tra tồn kho chính xác
+            var consolidatedItems = items
+                .GroupBy(i => i.ProductId)
+                .Select(g => (ProductId: g.Key, Quantity: g.Sum(x => x.Quantity)))
+                .ToList();
+
+            var productMap = new Dictionary<int, SanPham>();
+            foreach (var item in consolidatedItems)
+            {
                 var sp = await _context.SanPhams.FindAsync(item.ProductId);
                 if (sp == null || !sp.TrangThai)
                 {
                     return (false, $"Sản phẩm ID {item.ProductId} không khả dụng hoặc đã ngừng kinh doanh.", null);
                 }
 
-                if (sp.SoLuongTon < item.Quantity)
+                if (!sp.KiemTraTonKho(item.Quantity))
                 {
                     return (false, $"Sản phẩm '{sp.TenSp}' chỉ còn {sp.SoLuongTon} cái, không đủ đáp ứng.", null);
                 }
+
+                productMap[item.ProductId] = sp;
             }
 
-            // 2. Tạo đơn hàng và tính thành tiền
-            var order = new DonHang
+            using var transaction = await BeginTransactionIfSupportedAsync();
+            try
             {
-                MaNd = staffId,
-                MaKh = customerId,
-                NgayDat = DateTime.Now,
-                TrangThai = "ChoThanhToan",
-                PhuongThucThanhToan = paymentMethod,
-                GhiChu = notes
-            };
-
-            _context.DonHangs.Add(order);
-            await _context.SaveChangesAsync(); // Lấy MaDh
-
-            decimal subTotal = 0;
-
-            foreach (var item in items)
-            {
-                var sp = await _context.SanPhams.FindAsync(item.ProductId);
-                decimal lineTotal = item.Quantity * sp!.GiaBan;
-                subTotal += lineTotal;
-
-                var detail = new ChiTietDonHang
+                var order = new DonHang
                 {
-                    MaDh = order.MaDh,
-                    MaSp = item.ProductId,
-                    SoLuong = item.Quantity,
-                    DonGia = sp.GiaBan,
-                    GiaVon = sp.GiaVon, // Lưu giá vốn tại thời điểm bán
-                    ThanhTien = lineTotal
+                    MaNd = staffId,
+                    MaKh = customerId,
+                    NgayDat = DateTime.Now,
+                    TrangThai = "ChoThanhToan",
+                    PhuongThucThanhToan = paymentMethod,
+                    GhiChu = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
                 };
-                _context.ChiTietDonHangs.Add(detail);
+
+                _context.DonHangs.Add(order);
+                await _context.SaveChangesAsync(); // Lấy MaDh
+
+                decimal subTotal = 0;
+
+                foreach (var item in consolidatedItems)
+                {
+                    var sp = productMap[item.ProductId];
+                    var detail = new ChiTietDonHang
+                    {
+                        MaDh = order.MaDh,
+                        MaSp = item.ProductId,
+                        SoLuong = item.Quantity,
+                        DonGia = sp.GiaBan,
+                        GiaVon = sp.GiaVon // Lưu giá vốn tại thời điểm bán
+                    };
+                    subTotal += detail.TinhThanhTien();
+                    _context.ChiTietDonHangs.Add(detail);
+                }
+
+                order.TongTienHang = subTotal;
+
+                // Tự động kiểm tra & áp dụng mã giảm giá hợp lệ tối ưu
+                var (bestVoucher, discountAmount) = await _voucherService.EvaluateBestVoucherAsync(subTotal);
+                if (bestVoucher != null)
+                {
+                    order.MaKm = bestVoucher.MaKm;
+                    order.TienGiamGia = discountAmount;
+                    order.TongTien = Math.Max(0, subTotal - discountAmount);
+                }
+                else
+                {
+                    order.TienGiamGia = 0;
+                    order.TongTien = subTotal;
+                }
+
+                await _context.SaveChangesAsync();
+                if (transaction != null) await transaction.CommitAsync();
+
+                return (true, "Tạo đơn hàng thành công, sẵn sàng thanh toán.", order);
             }
-
-            order.TongTienHang = subTotal;
-
-            // 3. Tự động kiểm tra & áp dụng mã giảm giá hợp lệ tối ưu
-            var (bestVoucher, discountAmount) = await _voucherService.EvaluateBestVoucherAsync(subTotal);
-            if (bestVoucher != null)
+            catch (Exception ex)
             {
-                order.MaKm = bestVoucher.MaKm;
-                order.TienGiamGia = discountAmount;
-                order.TongTien = subTotal - discountAmount;
+                if (transaction != null) await transaction.RollbackAsync();
+                return (false, $"Lỗi tạo đơn hàng: {ex.Message}", null);
             }
-            else
-            {
-                order.TienGiamGia = 0;
-                order.TongTien = subTotal;
-            }
-
-            await _context.SaveChangesAsync();
-            return (true, "Tạo đơn hàng thành công, sẵn sàng thanh toán.", order);
         }
 
         // UC06.01 - Thanh toán đơn hàng (Transaction trừ kho, chuyển HoanTat, ghi nhận thanh toán)
         public async Task<(bool Success, string Message, ThanhToan? PaymentRecord)> ProcessPaymentAsync(
-            int orderId, 
-            string paymentMethod, 
-            decimal receivedAmount, 
-            string? transactionTrace = null)
+            int orderId,
+            string paymentMethod,
+            decimal receivedAmount,
+            string? transactionTrace = null,
+            bool markForReconciliation = false)
         {
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            if (!ValidationHelper.IsValidPaymentMethod(paymentMethod))
+            {
+                return (false, "Phương thức thanh toán không hợp lệ.", null);
+            }
+
+            if (markForReconciliation && paymentMethod == "TienMat")
+            {
+                return (false, "Chỉ áp dụng trạng thái chờ đối soát cho thanh toán chuyển khoản hoặc thẻ.", null);
+            }
+
+            using var transaction = await BeginTransactionIfSupportedAsync();
             try
             {
                 var order = await _context.DonHangs
@@ -121,6 +182,27 @@ namespace ComputerStore.Services
                     return (false, $"Đơn hàng đang ở trạng thái '{order.TrangThai}', không thể thanh toán.", null);
                 }
 
+                // Trường hợp E4 (UC06.01): Đã nhận chuyển khoản/thẻ nhưng cần đối soát, chưa chốt Hoàn tất
+                if (markForReconciliation)
+                {
+                    var pendingPayment = new ThanhToan
+                    {
+                        MaDh = order.MaDh,
+                        ThoiDiemThanhToan = DateTime.Now,
+                        SoTien = receivedAmount > 0 ? receivedAmount : order.TongTien,
+                        PhuongThuc = paymentMethod,
+                        TrangThai = "ChoDoiSoat",
+                        MaGiaoDich = string.IsNullOrWhiteSpace(transactionTrace) ? null : transactionTrace.Trim()
+                    };
+                    _context.ThanhToans.Add(pendingPayment);
+                    order.PhuongThucThanhToan = paymentMethod;
+
+                    await _context.SaveChangesAsync();
+                    if (transaction != null) await transaction.CommitAsync();
+
+                    return (true, "Đã ghi nhận giao dịch chờ đối soát. Đơn hàng giữ trạng thái Chờ thanh toán.", pendingPayment);
+                }
+
                 if (receivedAmount < order.TongTien)
                 {
                     return (false, $"Số tiền thanh toán ({receivedAmount:N0}đ) chưa đủ so với tổng đơn ({order.TongTien:N0}đ).", null);
@@ -130,46 +212,50 @@ namespace ComputerStore.Services
                 foreach (var detail in order.ChiTietDonHangs)
                 {
                     var sp = await _context.SanPhams.FindAsync(detail.MaSp);
-                    if (sp == null || sp.SoLuongTon < detail.SoLuong)
+                    if (sp == null || !sp.KiemTraTonKho(detail.SoLuong))
                     {
-                        await transaction.RollbackAsync();
+                        if (transaction != null) await transaction.RollbackAsync();
                         return (false, $"Sản phẩm ID {detail.MaSp} không đủ tồn kho để hoàn tất đơn.", null);
                     }
 
                     // Trừ tồn kho thực tế
-                    sp.SoLuongTon -= detail.SoLuong;
+                    sp.CapNhatTonKho(-detail.SoLuong);
                 }
 
                 // Ghi nhận lượt dùng mã giảm giá nếu có
                 if (order.MaKm.HasValue && order.KhuyenMai != null)
                 {
+                    if (order.KhuyenMai.DaSuDung >= order.KhuyenMai.SoLuong)
+                    {
+                        if (transaction != null) await transaction.RollbackAsync();
+                        return (false, $"Mã giảm giá '{order.KhuyenMai.MaCode}' đã hết lượt sử dụng.", null);
+                    }
                     order.KhuyenMai.DaSuDung += 1;
                 }
 
                 // Chuyển trạng thái đơn hàng sang Hoàn tất
-                order.TrangThai = "HoanTat";
+                order.CapNhatTrangThai("HoanTat");
                 order.PhuongThucThanhToan = paymentMethod;
 
                 // Ghi nhận bản ghi thanh toán
                 var payment = new ThanhToan
                 {
                     MaDh = order.MaDh,
-                    ThoiDiemThanhToan = DateTime.Now,
                     SoTien = order.TongTien,
                     PhuongThuc = paymentMethod,
-                    TrangThai = "ThanhCong",
-                    MaGiaoDich = transactionTrace
+                    MaGiaoDich = string.IsNullOrWhiteSpace(transactionTrace) ? null : transactionTrace.Trim()
                 };
+                payment.XacNhanThanhToan();
                 _context.ThanhToans.Add(payment);
 
                 await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
+                if (transaction != null) await transaction.CommitAsync();
 
                 return (true, "Thanh toán thành công. Đã trừ kho và xuất hóa đơn.", payment);
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync();
+                if (transaction != null) await transaction.RollbackAsync();
                 return (false, $"Lỗi thanh toán: {ex.Message}", null);
             }
         }
@@ -186,20 +272,35 @@ namespace ComputerStore.Services
                 return (false, "Bạn không có quyền hủy đơn hàng do nhân viên khác lập.");
             }
 
-            if (order.TrangThai != "ChoThanhToan")
+            if (!order.HuyDon())
             {
                 return (false, $"Không thể hủy đơn hàng đã ở trạng thái '{order.TrangThai}'.");
             }
 
-            // Vì đơn chờ chưa trừ tồn kho nên chỉ cần đổi trạng thái sang DaHuy
-            order.TrangThai = "DaHuy";
             await _context.SaveChangesAsync();
             return (true, "Đã hủy đơn hàng thành công.");
         }
 
         // UC03.02 - Tra cứu đơn hàng theo quyền
-        public async Task<List<DonHang>> GetOrdersAsync(int? staffId = null, string? status = null, DateTime? fromDate = null, DateTime? toDate = null)
+        public async Task<List<DonHang>> GetOrdersAsync(
+            int? staffId = null,
+            string? status = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            int? currentUserId = null,
+            string? currentUserRole = null)
         {
+            if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+            {
+                return new List<DonHang>();
+            }
+
+            // UC03.02: Bộ lọc nhân viên không được mở rộng quyền truy cập của Nhân viên
+            if (currentUserRole != null && currentUserRole != "Admin")
+            {
+                staffId = currentUserId ?? -1;
+            }
+
             var query = _context.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.NguoiDung)
@@ -209,7 +310,7 @@ namespace ComputerStore.Services
                 .Include(d => d.ThanhToans)
                 .AsQueryable();
 
-            if (staffId.HasValue && staffId.Value > 0)
+            if (staffId.HasValue && staffId.Value != 0)
             {
                 query = query.Where(d => d.MaNd == staffId.Value);
             }
@@ -232,9 +333,9 @@ namespace ComputerStore.Services
             return await query.OrderByDescending(d => d.NgayDat).ToListAsync();
         }
 
-        public async Task<DonHang?> GetOrderByIdAsync(int orderId)
+        public async Task<DonHang?> GetOrderByIdAsync(int orderId, int? currentUserId = null, string? currentUserRole = null)
         {
-            return await _context.DonHangs
+            var order = await _context.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.NguoiDung)
                 .Include(d => d.KhuyenMai)
@@ -242,6 +343,16 @@ namespace ComputerStore.Services
                     .ThenInclude(ct => ct.SanPham)
                 .Include(d => d.ThanhToans)
                 .FirstOrDefaultAsync(d => d.MaDh == orderId);
+
+            if (order != null && currentUserRole != null && currentUserRole != "Admin")
+            {
+                if (!currentUserId.HasValue || order.MaNd != currentUserId.Value)
+                {
+                    return null;
+                }
+            }
+
+            return order;
         }
     }
 }

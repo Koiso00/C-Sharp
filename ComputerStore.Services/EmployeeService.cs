@@ -37,30 +37,31 @@ namespace ComputerStore.Services
             if (string.IsNullOrWhiteSpace(hoTen)) return (false, "Họ tên không được để trống.", null);
             if (string.IsNullOrWhiteSpace(email)) return (false, "Email không được để trống.", null);
             if (string.IsNullOrWhiteSpace(sdt)) return (false, "Số điện thoại không được để trống.", null);
-            if (string.IsNullOrWhiteSpace(password)) return (false, "Mật khẩu không được để trống.", null);
+            if (string.IsNullOrWhiteSpace(password) || password.Trim().Length < ValidationHelper.MinPasswordLength)
+                return (false, $"Mật khẩu phải có ít nhất {ValidationHelper.MinPasswordLength} ký tự.", null);
 
             email = email.Trim().ToLower();
-            sdt = sdt.Trim();
+            sdt = ValidationHelper.NormalizePhone(sdt);
 
-            bool emailExisted = await _context.NguoiDungs.AnyAsync(u => u.Email == email);
+            if (!ValidationHelper.IsValidEmail(email)) return (false, "Email không đúng định dạng.", null);
+            if (!ValidationHelper.IsValidPhone(sdt)) return (false, "Số điện thoại không đúng định dạng (9-11 chữ số, bắt đầu bằng 0).", null);
+            if (!ValidationHelper.IsValidRole(role)) return (false, "Vai trò không hợp lệ (chỉ chấp nhận Admin hoặc NhanVien).", null);
+
+            bool emailExisted = await _context.NguoiDungs.AnyAsync(u => u.Email.ToLower() == email);
             if (emailExisted) return (false, "Email đã được sử dụng.", null);
 
             bool phoneExisted = await _context.NguoiDungs.AnyAsync(u => u.Sdt == sdt);
             if (phoneExisted) return (false, "Số điện thoại đã được sử dụng.", null);
-
-            var salt = PasswordHelper.GenerateSalt();
-            var hash = PasswordHelper.HashPassword(password, salt);
 
             var user = new NguoiDung
             {
                 HoTen = hoTen.Trim(),
                 Email = email,
                 Sdt = sdt,
-                MatKhauSalt = salt,
-                MatKhauHash = hash,
                 VaiTro = role,
                 TrangThai = true
             };
+            user.DoiMatKhau(password);
 
             _context.NguoiDungs.Add(user);
             await _context.SaveChangesAsync();
@@ -72,13 +73,21 @@ namespace ComputerStore.Services
         public async Task<(bool Success, string Message)> UpdateEmployeeAsync(
             int userId, string hoTen, string email, string sdt, string role)
         {
+            if (string.IsNullOrWhiteSpace(hoTen)) return (false, "Họ tên không được để trống.");
+            if (string.IsNullOrWhiteSpace(email)) return (false, "Email không được để trống.");
+            if (string.IsNullOrWhiteSpace(sdt)) return (false, "Số điện thoại không được để trống.");
+
+            email = email.Trim().ToLower();
+            sdt = ValidationHelper.NormalizePhone(sdt);
+
+            if (!ValidationHelper.IsValidEmail(email)) return (false, "Email không đúng định dạng.");
+            if (!ValidationHelper.IsValidPhone(sdt)) return (false, "Số điện thoại không đúng định dạng (9-11 chữ số, bắt đầu bằng 0).");
+            if (!ValidationHelper.IsValidRole(role)) return (false, "Vai trò không hợp lệ.");
+
             var user = await _context.NguoiDungs.FindAsync(userId);
             if (user == null) return (false, "Tài khoản nhân viên không tồn tại.");
 
-            email = email.Trim().ToLower();
-            sdt = sdt.Trim();
-
-            bool emailExisted = await _context.NguoiDungs.AnyAsync(u => u.Email == email && u.MaNd != userId);
+            bool emailExisted = await _context.NguoiDungs.AnyAsync(u => u.Email.ToLower() == email && u.MaNd != userId);
             if (emailExisted) return (false, "Email đã thuộc về tài khoản khác.");
 
             bool phoneExisted = await _context.NguoiDungs.AnyAsync(u => u.Sdt == sdt && u.MaNd != userId);
@@ -93,29 +102,58 @@ namespace ComputerStore.Services
             return (true, "Cập nhật thông tin nhân viên thành công.");
         }
 
-        // UC04.04 & UC04.05 - Khóa / Mở khóa tài khoản nhân viên
-        public async Task<(bool Success, string Message)> ToggleLockEmployeeAsync(int userId)
+        // UC04.04 - Khóa tài khoản nhân viên
+        public async Task<(bool Success, string Message)> LockEmployeeAsync(int userId, int? currentAdminId = null)
+        {
+            if (currentAdminId.HasValue && currentAdminId.Value == userId)
+                return (false, "Không thể tự khóa tài khoản đang đăng nhập.");
+
+            var user = await _context.NguoiDungs.FindAsync(userId);
+            if (user == null) return (false, "Tài khoản nhân viên không tồn tại.");
+
+            if (!user.TrangThai)
+                return (false, "Tài khoản này đang ở trạng thái Khóa.");
+
+            user.KhoaTaiKhoan();
+            await _context.SaveChangesAsync();
+            return (true, "Đã khóa tài khoản nhân viên.");
+        }
+
+        // UC04.05 - Mở khóa tài khoản nhân viên
+        public async Task<(bool Success, string Message)> UnlockEmployeeAsync(int userId)
         {
             var user = await _context.NguoiDungs.FindAsync(userId);
             if (user == null) return (false, "Tài khoản nhân viên không tồn tại.");
 
-            user.TrangThai = !user.TrangThai;
-            await _context.SaveChangesAsync();
+            if (user.TrangThai)
+                return (false, "Tài khoản này đang ở trạng thái Hoạt động.");
 
-            return (true, user.TrangThai ? "Đã mở khóa tài khoản nhân viên." : "Đã khóa tài khoản nhân viên.");
+            user.MoKhoaTaiKhoan();
+            await _context.SaveChangesAsync();
+            return (true, "Đã mở khóa tài khoản nhân viên.");
+        }
+
+        // UC04.04 & UC04.05 - Chuyển trạng thái Khóa / Mở khóa tài khoản nhân viên
+        public async Task<(bool Success, string Message)> ToggleLockEmployeeAsync(int userId, int? currentAdminId = null)
+        {
+            var user = await _context.NguoiDungs.FindAsync(userId);
+            if (user == null) return (false, "Tài khoản nhân viên không tồn tại.");
+
+            return user.TrangThai
+                ? await LockEmployeeAsync(userId, currentAdminId)
+                : await UnlockEmployeeAsync(userId);
         }
 
         // UC04.06 - Đặt lại mật khẩu nhân viên
-        public async Task<(bool Success, string Message)> ResetPasswordAsync(int userId, string newPassword)
+        public async Task<(bool Success, string Message)> ResetPasswordAsync(int userId, string newPassword = NguoiDung.DefaultResetPassword)
         {
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Trim().Length < ValidationHelper.MinPasswordLength)
+                return (false, $"Mật khẩu mới phải có ít nhất {ValidationHelper.MinPasswordLength} ký tự.");
+
             var user = await _context.NguoiDungs.FindAsync(userId);
             if (user == null) return (false, "Tài khoản nhân viên không tồn tại.");
 
-            var salt = PasswordHelper.GenerateSalt();
-            var hash = PasswordHelper.HashPassword(newPassword, salt);
-
-            user.MatKhauSalt = salt;
-            user.MatKhauHash = hash;
+            user.DatLaiMatKhau(newPassword);
 
             await _context.SaveChangesAsync();
             return (true, "Đặt lại mật khẩu thành công.");
