@@ -1788,11 +1788,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
+      "projectUniqueName": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
       "projectName": "ComputerStore.Tests",
-      "projectPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
+      "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
       "packagesPath": "C:\\Users\\user1\\.nuget\\packages\\",
-      "outputPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Tests\\obj\\",
+      "outputPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -1813,8 +1813,8 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Services\\ComputerStore.Services.csproj": {
-              "projectPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Services\\ComputerStore.Services.csproj"
+            "D:\\IT\\C#\\C-Sharp\\ComputerStore.Services\\ComputerStore.Services.csproj": {
+              "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Services\\ComputerStore.Services.csproj"
             }
           }
         }

@@ -14,11 +14,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Core\\ComputerStore.Core.csproj",
+      "projectUniqueName": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Core\\ComputerStore.Core.csproj",
       "projectName": "ComputerStore.Core",
-      "projectPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Core\\ComputerStore.Core.csproj",
+      "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Core\\ComputerStore.Core.csproj",
       "packagesPath": "C:\\Users\\user1\\.nuget\\packages\\",
-      "outputPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Core\\obj\\",
+      "outputPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Core\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

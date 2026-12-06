@@ -88,11 +88,12 @@ public class UcReports : UserControl
                         Kỳ_Thống_Kê = x.Key.ToString(gIdx == 0 ? "dd/MM/yyyy" : gIdx == 1 ? "MM/yyyy" : "yyyy"),
                         Số_Đơn = x.Count(),
                         Doanh_Thu = x.Sum(o => o.TongTien),
+                        Loi_Nhuan = x.Sum(o => o.TongTien - o.ChiTiet.Sum(d => d.GiaVon * d.SoLuong)),
                         Doanh_Thu_Hiển_Thị = $"{x.Sum(o => o.TongTien):N0} đ"
                     })
                     .ToList();
                 rows = grouped.Select(x => new ReportRow(x.Kỳ_Thống_Kê, x.Doanh_Thu)).ToList();
-                source = grouped.Select(x => new { x.Kỳ_Thống_Kê, x.Số_Đơn, Doanh_Thu = x.Doanh_Thu_Hiển_Thị }).ToList();
+                source = grouped.Select(x => new { x.Kỳ_Thống_Kê, x.Số_Đơn, Doanh_Thu = x.Doanh_Thu_Hiển_Thị, Lợi_Nhuận_Gộp = $"{x.Loi_Nhuan:N0} đ" }).ToList();
             }
             else if (cboReportType.SelectedIndex == 1)
             {

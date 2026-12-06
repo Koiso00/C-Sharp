@@ -209,10 +209,10 @@ public class UcOrders : UserControl
         Rules.Require(o.TrangThai == "ChoThanhToan", "Đơn hàng không ở trạng thái chờ thanh toán.");
 
         bool pending = false;
-        if (o.PhuongThucThanhToan == "ChuyenKhoan" && !o.ThanhToans.Any(x => x.TrangThai == "ChoDoiSoat"))
+        if ((o.PhuongThucThanhToan == "ChuyenKhoan" || o.PhuongThucThanhToan == "The") && !o.ThanhToans.Any(x => x.TrangThai == "ChoDoiSoat"))
         {
             var choice = MessageBox.Show(
-                $"Đơn #DH{id:D5} thanh toán Chuyển khoản.\n\n- Chọn YES: Xác nhận đã thu tiền & Hoàn tất đơn.\n- Chọn NO: Đánh dấu Chờ đối soát.\n- Chọn CANCEL: Đóng.",
+                $"Đơn #DH{id:D5} thanh toán {Ui.PaymentMethodText(o.PhuongThucThanhToan)}.\n\n- Chọn YES: Xác nhận đã thu tiền & Hoàn tất đơn.\n- Chọn NO: Đánh dấu Chờ đối soát.\n- Chọn CANCEL: Đóng.",
                 "Duyệt / Thu tiền",
                 MessageBoxButtons.YesNoCancel,
                 MessageBoxIcon.Question);

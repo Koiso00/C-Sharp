@@ -98,6 +98,7 @@ internal static class Ui
     {
         "TienMat" => "Tiền mặt",
         "ChuyenKhoan" => "Chuyển khoản",
+        "The" => "Thẻ",
         _ => method
     };
 }

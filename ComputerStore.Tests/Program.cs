@@ -29,6 +29,12 @@ if(args.Contains("--integration")) {
  bool cancelRejected=false; try { await svc.CancelAsync(customer.MaNd,transfer.MaDh); } catch(InvalidOperationException) { cancelRejected=true; }
  if(!cancelRejected) throw new Exception("Pending reconciliation cancellation accepted");
  await svc.ProcessPaymentAsync(admin.MaNd,transfer.MaDh);
+ var card=await svc.CreateCustomerOrderAsync(customer.MaNd,new[]{new ComputerStore.Services.Line(fresh.MaSp,1)},"Địa chỉ","The");
+ await svc.ProcessPaymentAsync(admin.MaNd,card.MaDh,true);
+ await testDb.Entry(card).Collection(x=>x.ThanhToans).LoadAsync();
+ if(card.PhuongThucThanhToan!="The"||!card.ThanhToans.Any(x=>x.TrangThai=="ChoDoiSoat"))throw new Exception("Card reconciliation was not recorded");
+ await svc.ProcessPaymentAsync(admin.MaNd,card.MaDh);
+ if(card.TrangThai!="HoanTat"||!card.ThanhToans.Any(x=>x.TrangThai=="ThanhCong"))throw new Exception("Card payment was not completed");
  var k=await testDb.KhachHangs.SingleAsync(x=>x.MaNd==customer.MaNd);
  var (newHash,newSalt)=PasswordHelper.HashPassword("test123");
  var other=new KhachHang { HoTen="Test", Sdt="test-delete-unique", NguoiDung=new NguoiDung { HoTen="Test", Sdt="test-delete-unique", Email="test-delete-unique@example.test", MatKhauHash=newHash, MatKhauSalt=newSalt }};
