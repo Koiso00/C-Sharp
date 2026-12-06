@@ -1,8 +1,0 @@
-<Solution>
-  <Project Path="ComputerStore.AdminApp/ComputerStore.AdminApp.csproj" />
-  <Project Path="ComputerStore.Core/ComputerStore.Core.csproj" />
-  <Project Path="ComputerStore.Data/ComputerStore.Data.csproj" />
-  <Project Path="ComputerStore.Services/ComputerStore.Services.csproj" />
-  <Project Path="ComputerStore.Tests/ComputerStore.Tests.csproj" />
-  <Project Path="ComputerStore.WebApp/ComputerStore.WebApp.csproj" />
-</Solution>

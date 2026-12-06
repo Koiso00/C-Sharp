@@ -1,217 +1,123 @@
-using ComputerStore.Core.Entities;
-using ComputerStore.Data;
+using ComputerStore.Core;
 using ComputerStore.Services;
-using System.Drawing;
-using System.Windows.Forms;
 
-namespace ComputerStore.AdminApp
+namespace ComputerStore.AdminApp;
+
+public class UcProfile : UserControl
 {
-    public class UcProfile : UserControl
+    public UcProfile(NguoiDung user, Action onProfileUpdated)
     {
-        private readonly NguoiDung _currentUser;
-        private readonly Action<NguoiDung>? _onProfileUpdated;
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
+        Padding = new Padding(16);
 
-        private TextBox txtName = null!;
-        private TextBox txtEmail = null!;
-        private TextBox txtPhone = null!;
-        private Label lblRole = null!;
+        var columns = new TableLayoutPanel { Dock = DockStyle.Top, Height = 340, ColumnCount = 2, RowCount = 1 };
+        columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        private TextBox txtOldPass = null!;
-        private TextBox txtNewPass = null!;
-        private TextBox txtConfirmPass = null!;
-
-        public UcProfile(NguoiDung currentUser, Action<NguoiDung>? onProfileUpdated = null)
+        static GroupBox Group(string title) => new()
         {
-            _currentUser = currentUser;
-            _onProfileUpdated = onProfileUpdated;
-            InitializeComponent();
+            Text = title,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16),
+            Font = new Font("Segoe UI", 9, FontStyle.Bold),
+            ForeColor = Color.FromArgb(23, 36, 55)
+        };
+
+        static TableLayoutPanel Stack()
+        {
+            var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 0, AutoScroll = true };
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return p;
         }
 
-        private void InitializeComponent()
+        static void AddField(TableLayoutPanel t, string label, TextBox box)
         {
-            this.Dock = DockStyle.Fill;
-            this.BackColor = Color.White;
-            this.Padding = new Padding(25);
-
-            // Group 1: Thông tin cá nhân (UC01.02)
-            var grpProfile = new GroupBox
-            {
-                Text = "Cập nhật thông tin cá nhân",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Location = new Point(25, 20),
-                Size = new Size(440, 320),
-                ForeColor = Color.FromArgb(15, 23, 42)
-            };
-
-            var lblName = new Label { Text = "Họ và tên:", Location = new Point(20, 35), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtName = new TextBox { Location = new Point(20, 57), Size = new Size(390, 28), Font = new Font("Segoe UI", 10), Text = _currentUser.HoTen };
-
-            var lblEmail = new Label { Text = "Email:", Location = new Point(20, 95), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtEmail = new TextBox { Location = new Point(20, 117), Size = new Size(390, 28), Font = new Font("Segoe UI", 10), Text = _currentUser.Email };
-
-            var lblPhone = new Label { Text = "Số điện thoại:", Location = new Point(20, 155), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtPhone = new TextBox { Location = new Point(20, 177), Size = new Size(390, 28), Font = new Font("Segoe UI", 10), Text = _currentUser.Sdt };
-
-            lblRole = new Label
-            {
-                Text = $"Vai trò hiện tại: {_currentUser.VaiTro} (Không thể tự thay đổi)",
-                Location = new Point(20, 215),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9, FontStyle.Italic),
-                ForeColor = Color.DimGray
-            };
-
-            var btnSaveProfile = new Button
-            {
-                Text = "LƯU THÔNG TIN",
-                Location = new Point(20, 255),
-                Size = new Size(165, 38),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSaveProfile.Click += async (s, e) => await SaveProfileAsync();
-
-            var btnCancelProfile = new Button
-            {
-                Text = "Hủy thay đổi",
-                Location = new Point(195, 255),
-                Size = new Size(120, 38),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnCancelProfile.Click += (s, e) => ResetProfileFields();
-
-            grpProfile.Controls.AddRange(new Control[]
-            {
-                lblName, txtName, lblEmail, txtEmail, lblPhone, txtPhone, lblRole, btnSaveProfile, btnCancelProfile
-            });
-
-            // Group 2: Đổi mật khẩu (UC01.03)
-            var grpPass = new GroupBox
-            {
-                Text = "Đổi mật khẩu tài khoản",
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Location = new Point(490, 20),
-                Size = new Size(420, 320),
-                ForeColor = Color.FromArgb(15, 23, 42)
-            };
-
-            var lblOld = new Label { Text = "Mật khẩu cũ:", Location = new Point(20, 35), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtOldPass = new TextBox { Location = new Point(20, 57), Size = new Size(370, 28), Font = new Font("Segoe UI", 10), UseSystemPasswordChar = true };
-
-            var lblNew = new Label { Text = "Mật khẩu mới (tối thiểu 5 ký tự):", Location = new Point(20, 95), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtNewPass = new TextBox { Location = new Point(20, 117), Size = new Size(370, 28), Font = new Font("Segoe UI", 10), UseSystemPasswordChar = true };
-
-            var lblConfirm = new Label { Text = "Xác nhận mật khẩu mới:", Location = new Point(20, 155), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtConfirmPass = new TextBox { Location = new Point(20, 177), Size = new Size(370, 28), Font = new Font("Segoe UI", 10), UseSystemPasswordChar = true };
-
-            var btnSavePass = new Button
-            {
-                Text = "ĐỔI MẬT KHẨU",
-                Location = new Point(20, 255),
-                Size = new Size(165, 38),
-                BackColor = Color.FromArgb(25, 135, 84),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSavePass.Click += async (s, e) => await ChangePasswordAsync();
-
-            var btnCancelPass = new Button
-            {
-                Text = "Hủy",
-                Location = new Point(195, 255),
-                Size = new Size(100, 38),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnCancelPass.Click += (s, e) => ClearPasswordFields();
-
-            grpPass.Controls.AddRange(new Control[]
-            {
-                lblOld, txtOldPass, lblNew, txtNewPass, lblConfirm, txtConfirmPass, btnSavePass, btnCancelPass
-            });
-
-            this.Controls.Add(grpProfile);
-            this.Controls.Add(grpPass);
+            var row = t.RowCount++;
+            t.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+            t.Controls.Add(new Label { Text = label, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9, FontStyle.Bold), TextAlign = ContentAlignment.BottomLeft }, 0, row);
+            row = t.RowCount++;
+            t.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            box.Dock = DockStyle.Top;
+            box.Font = new Font("Segoe UI", 10);
+            t.Controls.Add(box, 0, row);
         }
 
-        private void ResetProfileFields()
+        // Left: Personal Info
+        var info = Group("Cập nhật thông tin cá nhân");
+        var left = Stack();
+        var name = new TextBox { Text = user.HoTen };
+        var email = new TextBox { Text = user.Email };
+        var phone = new TextBox { Text = user.Sdt };
+        AddField(left, "Họ và tên:", name);
+        AddField(left, "Email:", email);
+        AddField(left, "Số điện thoại:", phone);
+
+        var role = new Label
         {
-            txtName.Text = _currentUser.HoTen;
-            txtEmail.Text = _currentUser.Email;
-            txtPhone.Text = _currentUser.Sdt;
-        }
+            Text = "Vai trò hiện tại: Admin (Không thể tự thay đổi)",
+            AutoSize = true,
+            ForeColor = Color.Gray,
+            Font = new Font("Segoe UI", 8, FontStyle.Italic),
+            Dock = DockStyle.Top
+        };
+        left.Controls.Add(role, 0, left.RowCount++);
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
 
-        private void ClearPasswordFields()
+        var infoButtons = new FlowLayoutPanel { Dock = DockStyle.Fill, Height = 46, AutoSize = false };
+        infoButtons.Controls.Add(Ui.MakeBtn("LƯU THÔNG TIN", BtnKind.Primary, async (_, _) => await Ui.RunSafe(async () =>
         {
-            txtOldPass.Clear();
-            txtNewPass.Clear();
-            txtConfirmPass.Clear();
-        }
-
-        private async Task SaveProfileAsync()
+            await using var d = Program.Db();
+            await new AuthService(d).UpdateProfileAsync(user.MaNd, name.Text, email.Text, phone.Text, null);
+            user.HoTen = name.Text.Trim();
+            user.Email = email.Text.Trim().ToLower();
+            user.Sdt = phone.Text.Trim();
+            onProfileUpdated();
+            MessageBox.Show("Đã cập nhật thông tin cá nhân.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        })));
+        infoButtons.Controls.Add(Ui.MakeBtn("Hủy thay đổi", BtnKind.Secondary, (_, _) =>
         {
-            try
-            {
-                using var context = new ComputerStoreContext();
-                var authService = new AuthService(context);
-                var (succ, msg) = await authService.UpdateProfileAsync(_currentUser.MaNd, txtName.Text, txtEmail.Text, txtPhone.Text);
-                MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            name.Text = user.HoTen;
+            email.Text = user.Email;
+            phone.Text = user.Sdt;
+        }));
+        left.Controls.Add(infoButtons, 0, left.RowCount++);
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        info.Controls.Add(left);
 
-                if (succ)
-                {
-                    var updated = await authService.GetUserByIdAsync(_currentUser.MaNd);
-                    if (updated != null)
-                    {
-                        _currentUser.HoTen = updated.HoTen;
-                        _currentUser.Email = updated.Email;
-                        _currentUser.Sdt = updated.Sdt;
-                        ResetProfileFields();
-                        _onProfileUpdated?.Invoke(_currentUser);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi cập nhật thông tin: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
+        // Right: Change Password
+        var security = Group("Đổi mật khẩu tài khoản");
+        var right = Stack();
+        var oldPassword = new TextBox { UseSystemPasswordChar = true };
+        var newPassword = new TextBox { UseSystemPasswordChar = true };
+        var confirm = new TextBox { UseSystemPasswordChar = true };
+        AddField(right, "Mật khẩu cũ:", oldPassword);
+        AddField(right, "Mật khẩu mới (tối thiểu 5 ký tự):", newPassword);
+        AddField(right, "Xác nhận mật khẩu mới:", confirm);
 
-        private async Task ChangePasswordAsync()
+        var passButtons = new FlowLayoutPanel { Dock = DockStyle.Fill, Height = 46 };
+        passButtons.Controls.Add(Ui.MakeBtn("ĐỔI MẬT KHẨU", BtnKind.Success, async (_, _) => await Ui.RunSafe(async () =>
         {
-            if (txtNewPass.Text != txtConfirmPass.Text)
-            {
-                MessageBox.Show("Mật khẩu mới và xác nhận mật khẩu không khớp.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                txtConfirmPass.Focus();
-                return;
-            }
+            Rules.Require(newPassword.Text == confirm.Text, "Mật khẩu xác nhận không khớp.");
+            await using var d = Program.Db();
+            await new AuthService(d).ChangePasswordAsync(user.MaNd, oldPassword.Text, newPassword.Text);
+            oldPassword.Clear();
+            newPassword.Clear();
+            confirm.Clear();
+            MessageBox.Show("Đã đổi mật khẩu thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        })));
+        passButtons.Controls.Add(Ui.MakeBtn("Hủy", BtnKind.Secondary, (_, _) =>
+        {
+            oldPassword.Clear();
+            newPassword.Clear();
+            confirm.Clear();
+        }));
+        right.Controls.Add(passButtons, 0, right.RowCount++);
+        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        security.Controls.Add(right);
 
-            try
-            {
-                using var context = new ComputerStoreContext();
-                var authService = new AuthService(context);
-                var (succ, msg) = await authService.ChangePasswordAsync(_currentUser.MaNd, txtOldPass.Text, txtNewPass.Text);
-                MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                if (succ)
-                {
-                    ClearPasswordFields();
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi đổi mật khẩu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
+        columns.Controls.Add(info, 0, 0);
+        columns.Controls.Add(security, 1, 0);
+        Controls.Add(columns);
     }
 }

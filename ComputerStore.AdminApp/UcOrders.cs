@@ -1,312 +1,231 @@
-using ComputerStore.Core.Entities;
-using ComputerStore.Data;
+using ComputerStore.Core;
 using ComputerStore.Services;
-using System.Drawing;
-using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
 
-namespace ComputerStore.AdminApp
+namespace ComputerStore.AdminApp;
+
+public class UcOrders : UserControl
 {
-    public class UcOrders : UserControl
+    readonly NguoiDung user;
+    readonly Func<Task> onDataChanged;
+    readonly DataGridView grid = Ui.MakeGrid();
+    readonly DateTimePicker dtFrom = new() { Value = DateTime.Today.AddMonths(-1), Width = 125, Format = DateTimePickerFormat.Short, Margin = new Padding(3, 6, 8, 4) };
+    readonly DateTimePicker dtTo = new() { Value = DateTime.Today, Width = 125, Format = DateTimePickerFormat.Short, Margin = new Padding(3, 6, 8, 4) };
+    readonly ComboBox cboStatus = new() { Width = 160, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(3, 6, 4, 4) };
+
+    List<DonHang> allOrders = [];
+
+    public UcOrders(NguoiDung user, Func<Task> onDataChanged)
     {
-        private readonly int _currentAdminId;
-        private DateTimePicker dtpFrom = null!;
-        private DateTimePicker dtpTo = null!;
-        private ComboBox cbStatus = null!;
-        private ComboBox cbStaff = null!;
-        private DataGridView dgvOrders = null!;
-        private bool _isLoading = false;
+        this.user = user;
+        this.onDataChanged = onDataChanged;
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
+        Padding = new Padding(12);
 
-        public UcOrders(int currentAdminId)
+        cboStatus.Items.AddRange(["-- Tất cả --", "Chờ thanh toán", "Chờ đối soát", "Hoàn tất", "Đã hủy"]);
+        cboStatus.SelectedIndex = 0;
+
+        var topPanel = new Panel { Dock = DockStyle.Top, Height = 82, BackColor = Color.White };
+
+        var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, WrapContents = false, AutoScroll = true };
+        row1.Controls.Add(new Label { Text = "Từ:", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 9, 2, 4) });
+        row1.Controls.Add(dtFrom);
+        row1.Controls.Add(new Label { Text = "Đến:", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 9, 2, 4) });
+        row1.Controls.Add(dtTo);
+        row1.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 9, 2, 4) });
+        row1.Controls.Add(cboStatus);
+
+        var row2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42, WrapContents = false, AutoScroll = true };
+        row2.Controls.Add(Ui.MakeBtn("Lọc", BtnKind.Primary, (_, _) => ApplyFilter()));
+        row2.Controls.Add(Ui.MakeBtn("Đặt lại", BtnKind.Secondary, (_, _) => ResetFilter()));
+        row2.Controls.Add(Ui.MakeBtn("Xem chi tiết", BtnKind.Info, async (_, _) => await Ui.RunSafe(ShowDetailAsync)));
+        row2.Controls.Add(Ui.MakeBtn("In hóa đơn", BtnKind.Success, async (_, _) => await Ui.RunSafe(PrintInvoiceAsync)));
+        row2.Controls.Add(Ui.MakeBtn("Hủy đơn chờ", BtnKind.Danger, async (_, _) => await Ui.RunSafe(CancelOrderAsync, onDataChanged)));
+        row2.Controls.Add(Ui.MakeBtn("Duyệt / Thu", BtnKind.Warning, async (_, _) => await Ui.RunSafe(ApproveOrCollectAsync, onDataChanged)));
+
+        topPanel.Controls.Add(row2);
+        topPanel.Controls.Add(row1);
+
+        Controls.Add(grid);
+        Controls.Add(topPanel);
+    }
+
+    public async Task LoadDataAsync()
+    {
+        await using var db = Program.Db();
+        allOrders = await db.DonHangs
+            .Include(x => x.KhachHang)
+            .Include(x => x.NguoiDung)
+            .Include(x => x.ThanhToans)
+            .OrderByDescending(x => x.MaDh)
+            .ToListAsync();
+        ApplyFilter();
+    }
+
+    void ResetFilter()
+    {
+        dtFrom.Value = DateTime.Today.AddMonths(-1);
+        dtTo.Value = DateTime.Today;
+        cboStatus.SelectedIndex = 0;
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        var start = dtFrom.Value.Date;
+        var end = dtTo.Value.Date.AddDays(1);
+        var q = allOrders.Where(x => x.NgayDat >= start && x.NgayDat < end);
+
+        var selectedStatus = cboStatus.SelectedItem?.ToString();
+        if (cboStatus.SelectedIndex > 0 && selectedStatus != null)
+            q = q.Where(x => Ui.OrderStatusText(x) == selectedStatus);
+
+        grid.DataSource = q.Select(x => new
         {
-            _currentAdminId = currentAdminId;
-            InitializeComponent();
-        }
+            x.MaDh,
+            Mã_Đơn = $"#DH{x.MaDh:D5}",
+            Thời_Gian = x.NgayDat.ToString("dd/MM/yyyy HH:mm"),
+            Khách_Hàng = x.KhachHang?.HoTen ?? "-",
+            Người_Đặt = x.NguoiDung?.HoTen ?? "-",
+            Tiền_Hàng = $"{x.TongTienHang:N0} đ",
+            Giảm_Giá = $"{x.TienGiamGia:N0} đ",
+            Tổng_Tiền = $"{x.TongTien:N0} đ",
+            Phương_Thức = Ui.PaymentMethodText(x.PhuongThucThanhToan),
+            Trạng_Thái = Ui.OrderStatusText(x)
+        }).ToList();
+    }
 
-        private void InitializeComponent()
+    async Task ShowDetailAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        await using var db = Program.Db();
+        var o = await db.DonHangs
+            .Include(x => x.KhachHang)
+            .Include(x => x.NguoiDung)
+            .Include(x => x.KhuyenMai)
+            .Include(x => x.ChiTiet).ThenInclude(x => x.SanPham)
+            .Include(x => x.ThanhToans)
+            .SingleAsync(x => x.MaDh == id);
+
+        using var f = new Form
         {
-            this.Dock = DockStyle.Fill;
-            this.BackColor = Color.White;
-            this.Padding = new Padding(15);
+            Text = $"Chi tiết đơn hàng #DH{o.MaDh:D5}",
+            Width = 720,
+            Height = 560,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
 
-            var pnlTop = new Panel { Dock = DockStyle.Top, Height = 85 };
-
-            var lblFrom = new Label { Text = "Từ:", Location = new Point(0, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            dtpFrom = new DateTimePicker
-            {
-                Location = new Point(32, 10),
-                Size = new Size(125, 28),
-                Format = DateTimePickerFormat.Short,
-                Value = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1)
-            };
-
-            var lblTo = new Label { Text = "Đến:", Location = new Point(165, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            dtpTo = new DateTimePicker
-            {
-                Location = new Point(200, 10),
-                Size = new Size(125, 28),
-                Format = DateTimePickerFormat.Short,
-                Value = DateTime.Now
-            };
-
-            var lblStatus = new Label { Text = "Trạng thái:", Location = new Point(335, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            cbStatus = new ComboBox
-            {
-                Location = new Point(410, 10),
-                Size = new Size(150, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            cbStatus.Items.Add(new { Value = "", Text = "-- Tất cả --" });
-            cbStatus.Items.Add(new { Value = "ChoThanhToan", Text = "Chờ thanh toán" });
-            cbStatus.Items.Add(new { Value = "HoanTat", Text = "Hoàn tất" });
-            cbStatus.Items.Add(new { Value = "DaHuy", Text = "Đã hủy" });
-            cbStatus.DisplayMember = "Text";
-            cbStatus.ValueMember = "Value";
-            cbStatus.SelectedIndex = 0;
-
-            var lblStaff = new Label { Text = "Nhân viên:", Location = new Point(570, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            cbStaff = new ComboBox
-            {
-                Location = new Point(645, 10),
-                Size = new Size(180, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
-            var btnFilter = new Button
-            {
-                Text = "Lọc",
-                Location = new Point(0, 46),
-                Size = new Size(80, 30),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnFilter.Click += async (s, e) => await LoadDataAsync();
-
-            var btnReset = new Button
-            {
-                Text = "Đặt lại",
-                Location = new Point(90, 46),
-                Size = new Size(80, 30),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnReset.Click += async (s, e) =>
-            {
-                _isLoading = true;
-                dtpFrom.Value = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
-                dtpTo.Value = DateTime.Now;
-                cbStatus.SelectedIndex = 0;
-                if (cbStaff.Items.Count > 0) cbStaff.SelectedIndex = 0;
-                _isLoading = false;
-                await LoadDataAsync();
-            };
-
-            var btnDetail = new Button
-            {
-                Text = "Xem chi tiết",
-                Location = new Point(185, 46),
-                Size = new Size(115, 30),
-                BackColor = Color.FromArgb(13, 202, 240),
-                ForeColor = Color.Black,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnDetail.Click += async (s, e) => await ShowDetailAsync();
-
-            var btnPrint = new Button
-            {
-                Text = "In hóa đơn",
-                Location = new Point(310, 46),
-                Size = new Size(105, 30),
-                BackColor = Color.FromArgb(25, 135, 84),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnPrint.Click += async (s, e) => await PrintInvoiceAsync();
-
-            var btnCancel = new Button
-            {
-                Text = "Hủy đơn chờ",
-                Location = new Point(425, 46),
-                Size = new Size(115, 30),
-                BackColor = Color.FromArgb(220, 53, 69),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnCancel.Click += async (s, e) => await CancelSelectedOrderAsync();
-
-            pnlTop.Controls.AddRange(new Control[]
-            {
-                lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus, lblStaff, cbStaff,
-                btnFilter, btnReset, btnDetail, btnPrint, btnCancel
-            });
-
-            dgvOrders = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.WhiteSmoke,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                Font = new Font("Segoe UI", 9)
-            };
-            dgvOrders.DoubleClick += async (s, e) => await ShowDetailAsync();
-
-            this.Controls.Add(dgvOrders);
-            this.Controls.Add(pnlTop);
-
-            this.Load += async (s, e) =>
-            {
-                _isLoading = true;
-                await LoadStaffFilterAsync();
-                _isLoading = false;
-                await LoadDataAsync();
-            };
-        }
-
-        private async Task LoadStaffFilterAsync()
+        var info = new Label
         {
-            using var context = new ComputerStoreContext();
-            var empService = new EmployeeService(context);
-            var staffList = await empService.GetEmployeesAsync();
+            Dock = DockStyle.Top,
+            Height = 145,
+            Padding = new Padding(12),
+            Text =
+                $"Mã đơn: #DH{o.MaDh:D5}   |   Ngày đặt: {o.NgayDat:dd/MM/yyyy HH:mm}   |   Trạng thái: {Ui.OrderStatusText(o)}\n" +
+                $"Khách hàng: {o.KhachHang?.HoTen ?? "-"}   |   Người đặt: {o.NguoiDung?.HoTen ?? "-"}\n" +
+                $"Địa chỉ giao hàng: {o.DiaChiGiaoHang}\n" +
+                $"Phương thức: {Ui.PaymentMethodText(o.PhuongThucThanhToan)}   |   Mã KM: {o.KhuyenMai?.MaCode ?? "(Không)"}\n" +
+                $"Tiền hàng: {o.TongTienHang:N0} đ   |   Giảm giá: {o.TienGiamGia:N0} đ   |   Tổng thanh toán: {o.TongTien:N0} đ\n" +
+                $"Ghi chú: {o.GhiChu ?? "(Không có)"}"
+        };
 
-            cbStaff.Items.Clear();
-            cbStaff.Items.Add(new { Id = 0, Name = "-- Tất cả nhân viên --" });
-            foreach (var u in staffList)
-            {
-                cbStaff.Items.Add(new { Id = u.MaNd, Name = u.HoTen });
-            }
-            cbStaff.DisplayMember = "Name";
-            cbStaff.ValueMember = "Id";
-            cbStaff.SelectedIndex = 0;
-        }
-
-        public async Task LoadDataAsync()
+        var itemsGrid = Ui.MakeGrid();
+        itemsGrid.DataSource = o.ChiTiet.Select(c => new
         {
-            if (_isLoading) return;
+            Mã_SP = $"#SP{c.MaSp:D4}",
+            Sản_Phẩm = c.SanPham?.TenSp ?? $"#{c.MaSp}",
+            Số_Lượng = c.SoLuong,
+            Đơn_Giá = $"{c.DonGia:N0} đ",
+            Thành_Tiền = $"{c.ThanhTien:N0} đ"
+        }).ToList();
 
-            var from = dtpFrom.Value.Date;
-            var to = dtpTo.Value.Date.AddDays(1).AddSeconds(-1);
-            if (!ReportService.IsValidDateRange(from, to))
-            {
-                MessageBox.Show("Khoảng thời gian không hợp lệ (Từ ngày phải nhỏ hơn hoặc bằng Đến ngày).", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8) };
+        var close = Ui.MakeBtn("Đóng", BtnKind.Secondary, (_, _) => f.Close());
+        close.Dock = DockStyle.Right;
+        bottom.Controls.Add(close);
 
-            try
-            {
-                string? status = null;
-                if (cbStatus.SelectedItem != null)
-                {
-                    dynamic st = cbStatus.SelectedItem;
-                    if (!string.IsNullOrEmpty(st.Value)) status = st.Value;
-                }
+        f.Controls.Add(itemsGrid);
+        f.Controls.Add(info);
+        f.Controls.Add(bottom);
+        f.ShowDialog(this);
+    }
 
-                int? staffId = null;
-                if (cbStaff.SelectedItem != null)
-                {
-                    dynamic stf = cbStaff.SelectedItem;
-                    if (stf.Id > 0) staffId = stf.Id;
-                }
+    async Task PrintInvoiceAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        await using var db = Program.Db();
+        var o = await db.DonHangs
+            .Include(x => x.KhachHang)
+            .Include(x => x.ChiTiet).ThenInclude(x => x.SanPham)
+            .SingleAsync(x => x.MaDh == id);
 
-                using var context = new ComputerStoreContext();
-                var orderService = new OrderService(context, new VoucherService(context));
-                var orders = await orderService.GetOrdersAsync(staffId, status, from, to, _currentAdminId, "Admin");
+        Rules.Require(o.TrangThai == "HoanTat", "Chỉ in hóa đơn cho đơn hàng đã hoàn tất.");
 
-                dgvOrders.DataSource = orders.Select(o => new
-                {
-                    o.MaDh,
-                    Mã_Đơn = "#DH" + o.MaDh.ToString("D5"),
-                    Thời_Gian = o.NgayDat.ToString("dd/MM/yyyy HH:mm"),
-                    Khách_Hàng = o.KhachHang?.HoTen ?? "Khách lẻ",
-                    Nhân_Viên = o.NguoiDung?.HoTen ?? "-",
-                    Tiền_Hàng = o.TongTienHang.ToString("N0") + " đ",
-                    Giảm_Giá = o.TienGiamGia.ToString("N0") + " đ",
-                    Tổng_Tiền = o.TongTien.ToString("N0") + " đ",
-                    Phương_Thức = AdminDialogs.FormatPaymentMethod(o.PhuongThucThanhToan),
-                    Trạng_Thái = AdminDialogs.FormatOrderStatus(o.TrangThai)
-                }).ToList();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách đơn hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
+        var text =
+            $"HÓA ĐƠN BÁN HÀNG #DH{o.MaDh:D5}\n" +
+            $"Ngày: {o.NgayDat:dd/MM/yyyy HH:mm}\n" +
+            $"Khách hàng: {o.KhachHang?.HoTen ?? "-"}\n" +
+            $"Địa chỉ: {o.DiaChiGiaoHang}\n" +
+            new string('-', 55) + "\n" +
+            string.Join("\n", o.ChiTiet.Select(x => $"{x.SanPham?.TenSp} - SL: {x.SoLuong} x {x.DonGia:N0} = {x.ThanhTien:N0} đ")) +
+            "\n" + new string('-', 55) +
+            $"\nTiền hàng: {o.TongTienHang:N0} đ\nGiảm giá: {o.TienGiamGia:N0} đ\nTổng thanh toán: {o.TongTien:N0} đ";
 
-        private async Task<DonHang?> GetSelectedOrderAsync()
+        using var doc = new System.Drawing.Printing.PrintDocument();
+        using var font = new Font("Arial", 11);
+        var offset = 0;
+        doc.BeginPrint += (_, _) => offset = 0;
+        doc.PrintPage += (sender, e) =>
         {
-            if (dgvOrders.SelectedRows.Count == 0)
-            {
-                MessageBox.Show("Vui lòng chọn một đơn hàng.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return null;
-            }
+            var area = e.MarginBounds;
+            var remaining = text[offset..];
+            e.Graphics!.MeasureString(remaining, font, area.Size, StringFormat.GenericTypographic, out var characters, out _);
+            if (characters <= 0) throw new InvalidOperationException("Không đủ vùng in để hiển thị hóa đơn.");
+            e.Graphics!.DrawString(remaining[..characters], font, Brushes.Black, area, StringFormat.GenericTypographic);
+            offset += characters;
+            e.HasMorePages = offset < text.Length;
+        };
+        using var preview = new PrintPreviewDialog { Document = doc, Width = 800, Height = 700 };
+        preview.ShowDialog(this);
+    }
 
-            int orderId = (int)dgvOrders.SelectedRows[0].Cells["MaDh"].Value;
-            using var context = new ComputerStoreContext();
-            var orderService = new OrderService(context, new VoucherService(context));
-            var order = await orderService.GetOrderByIdAsync(orderId, _currentAdminId, "Admin");
-            if (order == null)
-            {
-                MessageBox.Show("Đơn hàng không còn tồn tại.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                await LoadDataAsync();
-            }
-            return order;
-        }
+    async Task CancelOrderAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        if (MessageBox.Show($"Bạn có chắc muốn hủy đơn #DH{id:D5}?", "Xác nhận hủy đơn", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
 
-        private async Task ShowDetailAsync()
+        await using var db = Program.Db();
+        await new OrderService(db, new VoucherService(db)).CancelAsync(user.MaNd, id);
+    }
+
+    async Task ApproveOrCollectAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        var o = allOrders.Single(x => x.MaDh == id);
+        Rules.Require(o.TrangThai == "ChoThanhToan", "Đơn hàng không ở trạng thái chờ thanh toán.");
+
+        bool pending = false;
+        if (o.PhuongThucThanhToan == "ChuyenKhoan" && !o.ThanhToans.Any(x => x.TrangThai == "ChoDoiSoat"))
         {
-            var order = await GetSelectedOrderAsync();
-            if (order != null)
-            {
-                AdminDialogs.ShowOrderDetailDialog(this, order);
-            }
-        }
-
-        private async Task PrintInvoiceAsync()
-        {
-            var order = await GetSelectedOrderAsync();
-            if (order != null)
-            {
-                AdminDialogs.ShowInvoicePreview(this, order);
-            }
-        }
-
-        private async Task CancelSelectedOrderAsync()
-        {
-            var order = await GetSelectedOrderAsync();
-            if (order == null) return;
-
-            if (order.TrangThai != "ChoThanhToan")
-            {
-                MessageBox.Show($"Không thể hủy đơn đã ở trạng thái '{AdminDialogs.FormatOrderStatus(order.TrangThai)}'.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            var confirm = MessageBox.Show(
-                $"Bạn có chắc chắn muốn hủy đơn hàng #DH{order.MaDh:D5}?\n(Đơn chờ thanh toán chưa trừ tồn kho)",
-                "Xác nhận hủy đơn",
-                MessageBoxButtons.YesNo,
+            var choice = MessageBox.Show(
+                $"Đơn #DH{id:D5} thanh toán Chuyển khoản.\n\n- Chọn YES: Xác nhận đã thu tiền & Hoàn tất đơn.\n- Chọn NO: Đánh dấu Chờ đối soát.\n- Chọn CANCEL: Đóng.",
+                "Duyệt / Thu tiền",
+                MessageBoxButtons.YesNoCancel,
                 MessageBoxIcon.Question);
-            if (confirm != DialogResult.Yes) return;
-
-            using var context = new ComputerStoreContext();
-            var orderService = new OrderService(context, new VoucherService(context));
-            var (succ, msg) = await orderService.CancelOrderAsync(order.MaDh, _currentAdminId, "Admin");
-            MessageBox.Show(msg, "Kết quả", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-            await LoadDataAsync();
+            if (choice == DialogResult.Cancel) return;
+            pending = choice == DialogResult.No;
         }
+        else
+        {
+            if (MessageBox.Show($"Xác nhận đã thu tiền & hoàn tất đơn #DH{id:D5}?", "Xác nhận thu tiền", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+        }
+
+        await using var db = Program.Db();
+        await new OrderService(db, new VoucherService(db)).ProcessPaymentAsync(user.MaNd, id, pending);
     }
 }

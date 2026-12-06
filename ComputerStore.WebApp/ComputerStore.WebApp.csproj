@@ -1,9 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\ComputerStore.Core\ComputerStore.Core.csproj" />
     <ProjectReference Include="..\ComputerStore.Services\ComputerStore.Services.csproj" />
-    <ProjectReference Include="..\ComputerStore.Data\ComputerStore.Data.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

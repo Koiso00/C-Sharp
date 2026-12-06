@@ -1,0 +1,3 @@
+﻿using ComputerStore.Services;using Microsoft.AspNetCore.Mvc;using Microsoft.AspNetCore.Mvc.RazorPages;
+namespace ComputerStore.WebApp.Pages;
+public class RegisterModel(AuthService auth):PageModel { [BindProperty] public string Name {get;set;}="";[BindProperty] public string Email {get;set;}="";[BindProperty] public string Phone {get;set;}="";[BindProperty] public string Password {get;set;}="";[BindProperty] public string? Address {get;set;} public string? Error {get;set;} public async Task<IActionResult> OnPostAsync(){try{await auth.RegisterCustomerAsync(Name,Email,Phone,Password,Address);return RedirectToPage("/Login");}catch(Exception ex){Error=ex.Message;return Page();}} }

@@ -1,9 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\ComputerStore.Core\ComputerStore.Core.csproj" />
     <ProjectReference Include="..\ComputerStore.Services\ComputerStore.Services.csproj" />
-    <ProjectReference Include="..\ComputerStore.Data\ComputerStore.Data.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -12,7 +10,6 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
 </Project>

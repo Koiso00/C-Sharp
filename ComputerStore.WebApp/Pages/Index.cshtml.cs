@@ -1,12 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
-
+﻿using ComputerStore.Core;using ComputerStore.Data;using ComputerStore.Services;using Microsoft.AspNetCore.Mvc;using Microsoft.AspNetCore.Mvc.RazorPages;using Microsoft.EntityFrameworkCore;
 namespace ComputerStore.WebApp.Pages;
-
-public class IndexModel : PageModel
-{
-    public void OnGet()
-    {
-
-    }
-}
+public class IndexModel(ProductService products,ComputerStoreContext db):PageModel { public List<SanPham> Products {get;set;}=[]; public List<LoaiSanPham> Categories {get;set;}=[]; public List<ThuongHieu> Brands {get;set;}=[]; public List<KhuyenMai> Vouchers {get;set;}=[]; [BindProperty(SupportsGet=true)] public string? Q {get;set;} [BindProperty(SupportsGet=true)] public int? Category {get;set;} [BindProperty(SupportsGet=true)] public int? Brand {get;set;} [BindProperty(SupportsGet=true)] public decimal? Min {get;set;} [BindProperty(SupportsGet=true)] public decimal? Max {get;set;} public async Task OnGetAsync(){Products=await products.GetProductsAsync(Q,Category,Brand,Min,Max);Categories=await db.LoaiSanPhams.Where(x=>x.TrangThai).ToListAsync();Brands=await db.ThuongHieus.ToListAsync();var now=DateTime.Now;Vouchers=await db.KhuyenMais.Where(x=>x.TrangThai&&x.NgayBatDau<=now&&x.NgayKetThuc>=now&&x.DaSuDung<x.SoLuong).ToListAsync();} }

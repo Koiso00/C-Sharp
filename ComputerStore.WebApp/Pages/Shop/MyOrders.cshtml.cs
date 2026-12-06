@@ -1,0 +1,4 @@
+﻿using System.Security.Claims;using ComputerStore.Core;using ComputerStore.Data;using ComputerStore.Services;using Microsoft.AspNetCore.Authorization;using Microsoft.AspNetCore.Mvc;using Microsoft.AspNetCore.Mvc.RazorPages;using Microsoft.EntityFrameworkCore;
+namespace ComputerStore.WebApp.Pages.Shop;
+[Authorize(Roles="KhachHang")] public class MyOrdersModel(ComputerStoreContext db,OrderService service):PageModel {public List<DonHang> Orders {get;set;}=[];public async Task OnGetAsync(){int id=int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);Orders=await db.DonHangs.Include(x=>x.ChiTiet).ThenInclude(x=>x.SanPham).Where(x=>x.MaNd==id).OrderByDescending(x=>x.NgayDat).ToListAsync();}public async Task<IActionResult> OnPostCancelAsync(int id){try{await service.CancelAsync(int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),id);}catch(Exception e){TempData["Error"]=e.Message;}return RedirectToPage();} }
+

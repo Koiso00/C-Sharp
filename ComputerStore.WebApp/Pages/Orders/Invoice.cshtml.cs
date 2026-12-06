@@ -1,34 +1,4 @@
-using ComputerStore.Core.Entities;
-using ComputerStore.Services;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
-using System.Security.Claims;
+﻿using System.Security.Claims;using ComputerStore.Core;using ComputerStore.Data;using Microsoft.AspNetCore.Authorization;using Microsoft.AspNetCore.Mvc;using Microsoft.AspNetCore.Mvc.RazorPages;using Microsoft.EntityFrameworkCore;
+namespace ComputerStore.WebApp.Pages.Orders;
+[Authorize(Roles="KhachHang")] public class InvoiceModel(ComputerStoreContext db):PageModel {public DonHang Order {get;set;}=null!;public async Task<IActionResult> OnGetAsync(int id){int uid=int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);var o=await db.DonHangs.Include(x=>x.KhachHang).Include(x=>x.NguoiDung).Include(x=>x.KhuyenMai).Include(x=>x.ChiTiet).ThenInclude(x=>x.SanPham).SingleOrDefaultAsync(x=>x.MaDh==id&&x.MaNd==uid&&x.TrangThai=="HoanTat");if(o==null)return NotFound();Order=o;return Page();} }
 
-namespace ComputerStore.WebApp.Pages.Orders
-{
-    public class InvoiceModel : PageModel
-    {
-        private readonly OrderService _orderService;
-
-        public InvoiceModel(OrderService orderService)
-        {
-            _orderService = orderService;
-        }
-
-        public DonHang? Order { get; set; }
-
-        public async Task<IActionResult> OnGetAsync(int id)
-        {
-            string role = User.FindFirstValue(ClaimTypes.Role) ?? "NhanVien";
-            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int uid);
-
-            Order = await _orderService.GetOrderByIdAsync(id, uid, role);
-            if (Order == null || Order.TrangThai != "HoanTat")
-            {
-                return NotFound("Hóa đơn không tồn tại, đơn hàng chưa hoàn tất thanh toán hoặc bạn không có quyền xem.");
-            }
-
-            return Page();
-        }
-    }
-}

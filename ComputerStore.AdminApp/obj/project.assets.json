@@ -1562,29 +1562,27 @@
   },
   "projectFileDependencyGroups": {
     "net10.0-windows": [
-      "ComputerStore.Core >= 1.0.0",
-      "ComputerStore.Data >= 1.0.0",
       "ComputerStore.Services >= 1.0.0"
     ]
   },
   "packageFolders": {
-    "C:\\Users\\kiro\\.nuget\\packages\\": {},
+    "C:\\Users\\user1\\.nuget\\packages\\": {},
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.AdminApp\\ComputerStore.AdminApp.csproj",
+      "projectUniqueName": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.AdminApp\\ComputerStore.AdminApp.csproj",
       "projectName": "ComputerStore.AdminApp",
-      "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.AdminApp\\ComputerStore.AdminApp.csproj",
-      "packagesPath": "C:\\Users\\kiro\\.nuget\\packages\\",
-      "outputPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.AdminApp\\obj\\",
+      "projectPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.AdminApp\\ComputerStore.AdminApp.csproj",
+      "packagesPath": "C:\\Users\\user1\\.nuget\\packages\\",
+      "outputPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.AdminApp\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
       ],
       "configFilePaths": [
-        "C:\\Users\\kiro\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\user1\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
@@ -1592,22 +1590,15 @@
         "net10.0-windows"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
-        "https://api.nuget.org/v3/index.json": {}
+        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {}
       },
       "frameworks": {
         "net10.0-windows": {
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
           "projectReferences": {
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Core\\ComputerStore.Core.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Core\\ComputerStore.Core.csproj"
-            },
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Data\\ComputerStore.Data.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Data\\ComputerStore.Data.csproj"
-            },
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Services\\ComputerStore.Services.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Services\\ComputerStore.Services.csproj"
+            "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Services\\ComputerStore.Services.csproj": {
+              "projectPath": "D:\\IT\\C#\\C-Sharp_new\\ComputerStore.Services\\ComputerStore.Services.csproj"
             }
           }
         }

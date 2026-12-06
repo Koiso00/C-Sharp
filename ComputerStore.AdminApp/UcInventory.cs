@@ -1,554 +1,320 @@
-using ComputerStore.Core.Entities;
-using ComputerStore.Data;
+using ComputerStore.Core;
 using ComputerStore.Services;
-using System.Drawing;
-using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
 
-namespace ComputerStore.AdminApp
+namespace ComputerStore.AdminApp;
+
+public class UcInventory : UserControl
 {
-    public class UcInventory : UserControl
+    readonly NguoiDung user;
+    readonly Func<Task> onDataChanged;
+    readonly DataGridView stockGrid = Ui.MakeGrid();
+    readonly DataGridView historyGrid = Ui.MakeGrid();
+    readonly TextBox txtSearch = new() { Width = 210, PlaceholderText = "Tìm mã, tên máy tính...", Margin = new Padding(3, 6, 4, 4) };
+    readonly CheckBox chkLowStock = new()
     {
-        private readonly int _currentUserId;
-        private TextBox txtSearch = null!;
-        private CheckBox chkWarningOnly = null!;
-        private DataGridView dgvStock = null!;
+        Text = "Chỉ xem SP chạm ngưỡng",
+        AutoSize = true,
+        ForeColor = Color.FromArgb(200, 30, 45),
+        Font = new Font("Segoe UI", 9, FontStyle.Bold),
+        Margin = new Padding(8, 9, 10, 4)
+    };
 
-        private DataGridView dgvReceipts = null!;
-        private DataGridView dgvReceiptDetails = null!;
-        private List<PhieuNhap> _loadedReceipts = new();
+    List<SanPham> allProducts = [];
+    List<PhieuNhap> allReceipts = [];
+    List<NhaCungCap> suppliers = [];
+    bool openingReceipt;
 
-        public UcInventory(int currentUserId)
+    public UcInventory(NguoiDung user, Func<Task> onDataChanged)
+    {
+        this.user = user;
+        this.onDataChanged = onDataChanged;
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
+        Padding = new Padding(12);
+
+        var innerTabs = new TabControl { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5f) };
+
+        // Tab 1: Tồn kho & Ngưỡng cảnh báo
+        var tabStock = new TabPage("Tồn kho & Ngưỡng cảnh báo") { BackColor = Color.White, Padding = new Padding(8) };
+        var stockBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42, WrapContents = false, AutoScroll = true };
+        chkLowStock.CheckedChanged += (_, _) => ApplyStockFilter();
+        stockBar.Controls.Add(txtSearch);
+        stockBar.Controls.Add(Ui.MakeBtn("Tìm", BtnKind.Primary, (_, _) => ApplyStockFilter()));
+        stockBar.Controls.Add(chkLowStock);
+        var createReceiptButton = Ui.MakeBtn("+ Lập phiếu nhập", BtnKind.Success, async (sender, _) =>
         {
-            _currentUserId = currentUserId;
-            InitializeComponent();
+            if (openingReceipt) return;
+            openingReceipt = true;
+            var button = (Button)sender!;
+            button.Enabled = false;
+            try { await Ui.RunSafe(CreateReceiptAsync, onDataChanged); }
+            finally { button.Enabled = true; openingReceipt = false; }
+        });
+        stockBar.Controls.Add(createReceiptButton);
+        stockBar.Controls.Add(Ui.MakeBtn("Thiết lập", BtnKind.Primary, async (_, _) => await Ui.RunSafe(SetThresholdAsync, onDataChanged)));
+        tabStock.Controls.Add(stockGrid);
+        tabStock.Controls.Add(stockBar);
+
+        // Tab 2: Lịch sử Phiếu nhập kho
+        var tabHistory = new TabPage("Lịch sử Phiếu nhập kho") { BackColor = Color.White, Padding = new Padding(8) };
+        var historyBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 42, WrapContents = false, AutoScroll = true };
+        historyBar.Controls.Add(Ui.MakeBtn("Xem chi tiết", BtnKind.Info, async (_, _) => await Ui.RunSafe(ShowReceiptDetailAsync)));
+        historyBar.Controls.Add(Ui.MakeBtn("Làm mới", BtnKind.Secondary, async (_, _) => await LoadDataAsync()));
+        tabHistory.Controls.Add(historyGrid);
+        tabHistory.Controls.Add(historyBar);
+
+        innerTabs.TabPages.Add(tabStock);
+        innerTabs.TabPages.Add(tabHistory);
+        Controls.Add(innerTabs);
+    }
+
+    public async Task LoadDataAsync()
+    {
+        await using var db = Program.Db();
+        allProducts = await db.SanPhams
+            .Include(x => x.LoaiSanPham)
+            .Include(x => x.ThuongHieu)
+            .OrderByDescending(x => x.MaSp)
+            .ToListAsync();
+        allReceipts = await db.PhieuNhaps
+            .Include(x => x.NhaCungCap)
+            .Include(x => x.NguoiDung)
+            .OrderByDescending(x => x.MaPn)
+            .ToListAsync();
+        suppliers = await db.NhaCungCaps.OrderBy(x => x.MaNcc).ToListAsync();
+
+        ApplyStockFilter();
+
+        historyGrid.DataSource = allReceipts.Select(x => new
+        {
+            x.MaPn,
+            Mã_Phiếu = $"#PN{x.MaPn:D5}",
+            Ngày_Nhập = x.NgayNhap.ToString("dd/MM/yyyy HH:mm"),
+            Nhà_Cung_Cấp = x.NhaCungCap?.TenNcc ?? "-",
+            Người_Lập = x.NguoiDung?.HoTen ?? "-",
+            Tổng_Tiền = $"{x.TongTien:N0} đ",
+            Trạng_Thái = x.TrangThai == "HoanTat" ? "Hoàn tất" : x.TrangThai
+        }).ToList();
+    }
+
+    void ApplyStockFilter()
+    {
+        var term = txtSearch.Text.Trim();
+        var q = allProducts.AsEnumerable();
+        if (term.Length > 0)
+        {
+            q = q.Where(x =>
+                $"#SP{x.MaSp:D4}".Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.TenSp.Contains(term, StringComparison.CurrentCultureIgnoreCase));
         }
+        if (chkLowStock.Checked)
+            q = q.Where(x => x.SoLuongTon <= x.NguongCanhBao);
 
-        private void InitializeComponent()
+        stockGrid.DataSource = q.Select(x => new
         {
-            this.Dock = DockStyle.Fill;
-            this.BackColor = Color.White;
-            this.Padding = new Padding(15);
+            x.MaSp,
+            Mã_SP = $"#SP{x.MaSp:D4}",
+            Tên_Máy_Tính = x.TenSp,
+            Loại = x.LoaiSanPham?.TenLoai ?? "",
+            Hãng = x.ThuongHieu?.TenTh ?? "",
+            Giá_Vốn = $"{x.GiaVon:N0} đ",
+            Tồn_Kho = x.SoLuongTon,
+            Ngưỡng_Báo = x.NguongCanhBao,
+            Tình_Trạng = x.SoLuongTon <= x.NguongCanhBao ? "CẦN NHẬP THÊM" : "Đủ hàng"
+        }).ToList();
+    }
 
-            var tabs = new TabControl { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9.5f) };
+    async Task SetThresholdAsync()
+    {
+        var id = Ui.SelectedId(stockGrid);
+        var p = allProducts.Single(x => x.MaSp == id);
 
-            // === TAB 1: Tồn kho & Cảnh báo ===
-            var tabStock = new TabPage("Tồn kho & Ngưỡng cảnh báo") { Padding = new Padding(10), BackColor = Color.White };
-            var pnlTop = new Panel { Dock = DockStyle.Top, Height = 60 };
+        using var f = new Form
+        {
+            Text = $"Thiết lập ngưỡng cảnh báo - #SP{p.MaSp:D4}",
+            Width = 400,
+            Height = 180,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
 
-            txtSearch = new TextBox
-            {
-                Location = new Point(0, 15),
-                Size = new Size(230, 28),
-                PlaceholderText = "Tìm tên hoặc mã SP (#SP...)..."
-            };
-            txtSearch.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) await LoadStockAsync(); };
+        var lbl = new Label { Text = $"Sản phẩm: {p.TenSp}\nNgưỡng cảnh báo tồn kho tối thiểu:", Dock = DockStyle.Top, Height = 48, Padding = new Padding(12, 10, 12, 0) };
+        var num = new NumericUpDown { Minimum = 0, Maximum = 100000, Value = p.NguongCanhBao, Dock = DockStyle.Top, Margin = new Padding(12) };
+        var wrap = new Panel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(12, 4, 12, 4) };
+        wrap.Controls.Add(num);
 
-            var btnSearch = new Button
-            {
-                Text = "Tìm",
-                Location = new Point(240, 14),
-                Size = new Size(65, 30),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSearch.Click += async (s, e) => await LoadStockAsync();
+        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10, 6, 10, 6) };
+        var ok = Ui.MakeBtn("Lưu", BtnKind.Primary, (_, _) => { f.DialogResult = DialogResult.OK; f.Close(); });
+        var cancel = Ui.MakeBtn("Hủy", BtnKind.Secondary, (_, _) => { f.DialogResult = DialogResult.Cancel; f.Close(); });
+        bottom.Controls.Add(cancel);
+        bottom.Controls.Add(ok);
 
-            chkWarningOnly = new CheckBox
-            {
-                Text = "Chỉ xem SP chạm ngưỡng",
-                Location = new Point(318, 17),
-                Size = new Size(195, 26),
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                ForeColor = Color.Red
-            };
-            chkWarningOnly.CheckedChanged += async (s, e) => await LoadStockAsync();
+        f.Controls.Add(wrap);
+        f.Controls.Add(lbl);
+        f.Controls.Add(bottom);
+        f.AcceptButton = ok;
 
-            var btnImport = new Button
-            {
-                Text = "+ Lập phiếu nhập kho",
-                Location = new Point(525, 14),
-                Size = new Size(160, 32),
-                BackColor = Color.FromArgb(25, 135, 84),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnImport.Click += async (s, e) => await ShowImportDialogAsync();
+        if (f.ShowDialog(this) != DialogResult.OK) return;
 
-            var btnSetThreshold = new Button
-            {
-                Text = "Thiết lập ngưỡng",
-                Location = new Point(695, 14),
-                Size = new Size(135, 32),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSetThreshold.Click += async (s, e) => await DoSetThresholdAsync();
+        p.NguongCanhBao = (int)num.Value;
+        await using var db = Program.Db();
+        await new ProductService(db).SaveAsync(user.MaNd, p);
+    }
 
-            pnlTop.Controls.AddRange(new Control[] { txtSearch, btnSearch, chkWarningOnly, btnImport, btnSetThreshold });
-
-            dgvStock = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.WhiteSmoke,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                Font = new Font("Segoe UI", 9)
-            };
-
-            tabStock.Controls.Add(dgvStock);
-            tabStock.Controls.Add(pnlTop);
-
-            // === TAB 2: Lịch sử phiếu nhập kho ===
-            var tabReceipts = new TabPage("Lịch sử Phiếu nhập kho") { Padding = new Padding(10), BackColor = Color.White };
-            var pnlReceiptTop = new Panel { Dock = DockStyle.Top, Height = 45 };
-            var btnRefreshReceipts = new Button
-            {
-                Text = "Tải lại danh sách",
-                Location = new Point(0, 6),
-                Size = new Size(140, 30),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            };
-            btnRefreshReceipts.Click += async (s, e) => await LoadReceiptsAsync();
-            pnlReceiptTop.Controls.Add(btnRefreshReceipts);
-
-            var split = new SplitContainer
-            {
-                Dock = DockStyle.Fill,
-                Orientation = Orientation.Horizontal,
-                SplitterDistance = 260
-            };
-
-            dgvReceipts = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.WhiteSmoke,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                Font = new Font("Segoe UI", 9)
-            };
-            dgvReceipts.SelectionChanged += (s, e) => ShowSelectedReceiptDetails();
-
-            dgvReceiptDetails = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.White,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                Font = new Font("Segoe UI", 9)
-            };
-
-            split.Panel1.Controls.Add(dgvReceipts);
-            split.Panel2.Controls.Add(dgvReceiptDetails);
-
-            tabReceipts.Controls.Add(split);
-            tabReceipts.Controls.Add(pnlReceiptTop);
-
-            tabs.TabPages.Add(tabStock);
-            tabs.TabPages.Add(tabReceipts);
-            this.Controls.Add(tabs);
-
-            this.Load += async (s, e) =>
-            {
-                await LoadStockAsync();
-                await LoadReceiptsAsync();
-            };
+    async Task CreateReceiptAsync()
+    {
+        // Load the required data even if the initial background refresh is unfinished.
+        List<NhaCungCap> receiptSuppliers;
+        List<SanPham> receiptProducts;
+        await using (var lookupDb = Program.Db())
+        {
+            receiptSuppliers = await lookupDb.NhaCungCaps.OrderBy(x => x.MaNcc).ToListAsync();
+            receiptProducts = await lookupDb.SanPhams.OrderByDescending(x => x.MaSp).ToListAsync();
         }
+        Rules.Require(receiptSuppliers.Count > 0, "Chưa có nhà cung cấp. Vui lòng thêm nhà cung cấp trước khi lập phiếu nhập.");
+        Rules.Require(receiptProducts.Count > 0, "Chưa có sản phẩm. Vui lòng thêm sản phẩm trước khi lập phiếu nhập.");
 
-        public async Task LoadStockAsync()
+        using var f = new Form
         {
-            try
-            {
-                using var context = new ComputerStoreContext();
-                var inventoryService = new InventoryService(context);
-                var list = await inventoryService.GetInventoryListAsync(txtSearch.Text.Trim(), warningOnly: chkWarningOnly.Checked);
+            Text = "Lập phiếu nhập kho",
+            Width = 720,
+            Height = 520,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
 
-                dgvStock.DataSource = list.Select(p => new
-                {
-                    p.MaSp,
-                    Mã_SP = "#SP" + p.MaSp.ToString("D4"),
-                    Tên_Máy_Tính = p.TenSp,
-                    Loại = p.LoaiSanPham?.TenLoai,
-                    Hãng = p.ThuongHieu?.TenTh,
-                    Giá_Vốn = p.GiaVon.ToString("N0") + " đ",
-                    Tồn_Kho = p.SoLuongTon,
-                    Ngưỡng_Báo = p.NguongCanhBao,
-                    Tình_Trạng = p.SoLuongTon <= p.NguongCanhBao ? "CẦN NHẬP THÊM" : "Đủ hàng"
-                }).ToList();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải tồn kho: " + ex.Message);
-            }
-        }
+        var cboSupplier = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+        cboSupplier.DataSource = receiptSuppliers.ToList();
+        cboSupplier.DisplayMember = nameof(NhaCungCap.TenNcc);
+        cboSupplier.ValueMember = nameof(NhaCungCap.MaNcc);
 
-        private async Task LoadReceiptsAsync()
+        var cboProduct = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
+        var prodItems = receiptProducts.Select(x => new { x.MaSp, Display = $"#SP{x.MaSp:D4} - {x.TenSp}" }).ToList();
+        cboProduct.DataSource = prodItems;
+        cboProduct.DisplayMember = "Display";
+        cboProduct.ValueMember = "MaSp";
+
+        if (stockGrid.CurrentRow != null)
+            cboProduct.SelectedValue = Convert.ToInt32(stockGrid.CurrentRow.Cells[0].Value);
+
+        var numQty = new NumericUpDown { Minimum = 1, Maximum = 100000, Value = 1, Width = 75 };
+        var txtCost = new TextBox { Width = 110, PlaceholderText = "Đơn giá nhập" };
+        var lines = new List<(int MaSp, string TenSp, int SoLuong, decimal DonGia)>();
+        var linesGrid = Ui.MakeGrid();
+        var lblTotal = new Label { Text = "Tổng tiền phiếu nhập: 0 đ", AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold), ForeColor = Color.FromArgb(13, 110, 253) };
+
+        void RefreshLines()
         {
-            try
+            linesGrid.DataSource = lines.Select(x => new
             {
-                using var context = new ComputerStoreContext();
-                var inventoryService = new InventoryService(context);
-                _loadedReceipts = await inventoryService.GetImportReceiptsAsync();
-
-                dgvReceipts.DataSource = _loadedReceipts.Select(r => new
-                {
-                    r.MaPn,
-                    Mã_Phiếu = "#PN" + r.MaPn.ToString("D5"),
-                    Ngày_Nhập = r.NgayNhap.ToString("dd/MM/yyyy HH:mm"),
-                    Nhà_Cung_Cấp = r.NhaCungCap?.TenNcc ?? "-",
-                    Người_Lập = r.NguoiDung?.HoTen ?? "-",
-                    Số_Dòng = r.ChiTietPhieuNhaps.Count,
-                    Tổng_Tiền = r.TongTien.ToString("N0") + " đ",
-                    Trạng_Thái = r.TrangThai
-                }).ToList();
-
-                ShowSelectedReceiptDetails();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải phiếu nhập kho: " + ex.Message);
-            }
-        }
-
-        private void ShowSelectedReceiptDetails()
-        {
-            if (dgvReceipts.SelectedRows.Count == 0)
-            {
-                dgvReceiptDetails.DataSource = null;
-                return;
-            }
-
-            int maPn = (int)dgvReceipts.SelectedRows[0].Cells["MaPn"].Value;
-            var receipt = _loadedReceipts.FirstOrDefault(r => r.MaPn == maPn);
-            if (receipt == null)
-            {
-                dgvReceiptDetails.DataSource = null;
-                return;
-            }
-
-            dgvReceiptDetails.DataSource = receipt.ChiTietPhieuNhaps.Select(ct => new
-            {
-                Mã_SP = "#SP" + ct.MaSp.ToString("D4"),
-                Tên_Sản_Phẩm = ct.SanPham?.TenSp ?? $"SP #{ct.MaSp}",
-                Số_Lượng_Nhập = ct.SoLuong,
-                Đơn_Giá_Nhập = ct.DonGiaNhap.ToString("N0") + " đ",
-                Thành_Tiền = ct.ThanhTien.ToString("N0") + " đ"
+                x.MaSp,
+                Sản_Phẩm = x.TenSp,
+                Số_Lượng = x.SoLuong,
+                Đơn_Giá_Nhập = $"{x.DonGia:N0} đ",
+                Thành_Tiền = $"{x.SoLuong * x.DonGia:N0} đ"
             }).ToList();
+            lblTotal.Text = $"Tổng tiền phiếu nhập: {lines.Sum(x => x.SoLuong * x.DonGia):N0} đ";
         }
 
-        private async Task DoSetThresholdAsync()
+        var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 80, Padding = new Padding(8) };
+        topBar.Controls.Add(new Label { Text = "Nhà cung cấp:", AutoSize = true, Margin = new Padding(3, 8, 4, 4) });
+        topBar.Controls.Add(cboSupplier);
+        topBar.Controls.Add(new Label { Text = "Sản phẩm:", AutoSize = true, Margin = new Padding(10, 8, 4, 4) });
+        topBar.Controls.Add(cboProduct);
+        topBar.Controls.Add(new Label { Text = "SL:", AutoSize = true, Margin = new Padding(3, 8, 4, 4) });
+        topBar.Controls.Add(numQty);
+        topBar.Controls.Add(new Label { Text = "Giá nhập:", AutoSize = true, Margin = new Padding(6, 8, 4, 4) });
+        topBar.Controls.Add(txtCost);
+        topBar.Controls.Add(Ui.MakeBtn("+ Thêm dòng", BtnKind.Primary, (_, _) =>
         {
-            if (dgvStock.SelectedRows.Count == 0)
+            if (!decimal.TryParse(txtCost.Text.Trim(), out var cost) || cost < 0)
             {
-                MessageBox.Show("Vui lòng chọn sản phẩm.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Đơn giá nhập không hợp lệ.");
                 return;
             }
-
-            int spId = (int)dgvStock.SelectedRows[0].Cells["MaSp"].Value;
-            string spName = dgvStock.SelectedRows[0].Cells["Tên_Máy_Tính"].Value?.ToString() ?? "";
-            int currentThreshold = (int)dgvStock.SelectedRows[0].Cells["Ngưỡng_Báo"].Value;
-
-            using var dlg = new Form
+            var pid = (int)cboProduct.SelectedValue!;
+            if (lines.Any(x => x.MaSp == pid))
             {
-                Text = "Thiết lập ngưỡng cảnh báo tồn kho",
-                Size = new Size(400, 215),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false
-            };
-
-            var lblProd = new Label
-            {
-                Text = $"Sản phẩm: {spName}\nNgưỡng cảnh báo hiện tại: {currentThreshold}",
-                Location = new Point(20, 15),
-                Size = new Size(345, 42),
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            };
-            var lblNew = new Label { Text = "Ngưỡng mới (số nguyên >= 0):", Location = new Point(20, 65), AutoSize = true };
-            var txtVal = new TextBox { Location = new Point(20, 88), Size = new Size(340, 26), Text = currentThreshold.ToString() };
-
-            var btnSave = new Button
-            {
-                Text = "Lưu ngưỡng",
-                Location = new Point(150, 130),
-                Size = new Size(105, 32),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            };
-            var btnCancel = new Button
-            {
-                Text = "Hủy",
-                Location = new Point(265, 130),
-                Size = new Size(95, 32),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnCancel.Click += (s, e) => dlg.Close();
-
-            btnSave.Click += async (s, e) =>
-            {
-                if (!int.TryParse(txtVal.Text.Trim(), out int newThreshold) || newThreshold < 0)
-                {
-                    MessageBox.Show("Ngưỡng cảnh báo phải là số nguyên không âm (>= 0).", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtVal.Focus();
-                    return;
-                }
-
-                using var context = new ComputerStoreContext();
-                var inventoryService = new InventoryService(context);
-                var (succ, msg) = await inventoryService.UpdateWarningThresholdAsync(spId, newThreshold);
-                MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                if (succ)
-                {
-                    dlg.Close();
-                    await LoadStockAsync();
-                }
-            };
-
-            dlg.Controls.AddRange(new Control[] { lblProd, lblNew, txtVal, btnSave, btnCancel });
-            dlg.ShowDialog(this);
-        }
-
-        private async Task ShowImportDialogAsync()
-        {
-            var dlg = new Form
-            {
-                Text = "Lập phiếu nhập kho",
-                Size = new Size(760, 520),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false
-            };
-
-            var lblSup = new Label { Text = "Nhà cung cấp (*):", Location = new Point(20, 15), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var cbSup = new ComboBox { Location = new Point(20, 37), Size = new Size(340, 25), DropDownStyle = ComboBoxStyle.DropDownList };
-
-            var lblProd = new Label { Text = "Sản phẩm nhập (*):", Location = new Point(20, 75), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var cbProd = new ComboBox { Location = new Point(20, 97), Size = new Size(280, 25), DropDownStyle = ComboBoxStyle.DropDownList };
-
-            var lblQty = new Label { Text = "Số lượng:", Location = new Point(315, 75), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numQty = new NumericUpDown { Location = new Point(315, 97), Size = new Size(90, 25), Minimum = 1, Maximum = 10000, Value = 5 };
-
-            var lblPrice = new Label { Text = "Đơn giá nhập (VNĐ):", Location = new Point(420, 75), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numPrice = new NumericUpDown { Location = new Point(420, 97), Size = new Size(165, 25), Maximum = 1000000000, Value = 12000000 };
-
-            var btnAddLine = new Button
-            {
-                Text = "+ Thêm dòng",
-                Location = new Point(600, 95),
-                Size = new Size(125, 29),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            };
-
-            var dgvLines = new DataGridView
-            {
-                Location = new Point(20, 140),
-                Size = new Size(705, 240),
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.WhiteSmoke,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false
-            };
-
-            var btnRemoveLine = new Button
-            {
-                Text = "Xóa dòng chọn",
-                Location = new Point(20, 392),
-                Size = new Size(125, 32),
-                BackColor = Color.FromArgb(220, 53, 69),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold)
-            };
-
-            var lblTotal = new Label
-            {
-                Text = "Tổng tiền phiếu nhập: 0 đ",
-                Location = new Point(165, 398),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(220, 53, 69)
-            };
-
-            var btnSubmit = new Button
-            {
-                Text = "LƯU & CẬP NHẬT KHO",
-                Location = new Point(415, 425),
-                Size = new Size(190, 40),
-                BackColor = Color.FromArgb(25, 135, 84),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
-            };
-
-            var btnCancel = new Button
-            {
-                Text = "Hủy",
-                Location = new Point(615, 425),
-                Size = new Size(110, 40),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
-            };
-            btnCancel.Click += (s, e) => dlg.Close();
-
-            List<SanPham> products;
-            try
-            {
-                using var ctx = new ComputerStoreContext();
-                var invService = new InventoryService(ctx);
-                var prodService = new ProductService(ctx);
-
-                cbSup.DataSource = await invService.GetSuppliersAsync();
-                cbSup.DisplayMember = "TenNcc";
-                cbSup.ValueMember = "MaNcc";
-
-                products = await prodService.GetProductsAsync();
-                cbProd.DataSource = products;
-                cbProd.DisplayMember = "TenSp";
-                cbProd.ValueMember = "MaSp";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh mục nhập kho: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Sản phẩm này đã có trong phiếu nhập.");
                 return;
             }
+            var prod = receiptProducts.Single(x => x.MaSp == pid);
+            lines.Add((pid, prod.TenSp, (int)numQty.Value, cost));
+            RefreshLines();
+        }));
 
-            var pendingLines = new List<(int ProductId, string ProductName, int Quantity, decimal ImportPrice)>();
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48, Padding = new Padding(10, 8, 10, 8) };
+        lblTotal.Dock = DockStyle.Left;
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 220, FlowDirection = FlowDirection.RightToLeft };
+        var btnSave = Ui.MakeBtn("Lưu phiếu nhập", BtnKind.Success, (_, _) => { f.DialogResult = DialogResult.OK; f.Close(); });
+        var btnCancel = Ui.MakeBtn("Hủy", BtnKind.Secondary, (_, _) => { f.DialogResult = DialogResult.Cancel; f.Close(); });
+        actions.Controls.Add(btnCancel);
+        actions.Controls.Add(btnSave);
+        bottom.Controls.Add(lblTotal);
+        bottom.Controls.Add(actions);
 
-            void RefreshLinesGrid()
-            {
-                dgvLines.DataSource = null;
-                dgvLines.DataSource = pendingLines.Select(x => new
-                {
-                    x.ProductId,
-                    Mã_SP = "#SP" + x.ProductId.ToString("D4"),
-                    Tên_Sản_Phẩm = x.ProductName,
-                    Số_Lượng = x.Quantity,
-                    Đơn_Giá_Nhập = x.ImportPrice.ToString("N0") + " đ",
-                    Thành_Tiền = (x.Quantity * x.ImportPrice).ToString("N0") + " đ"
-                }).ToList();
+        f.Controls.Add(linesGrid);
+        f.Controls.Add(topBar);
+        f.Controls.Add(bottom);
 
-                decimal total = pendingLines.Sum(x => x.Quantity * x.ImportPrice);
-                lblTotal.Text = $"Tổng tiền phiếu nhập: {total:N0} đ";
-            }
+        if (f.ShowDialog(this) != DialogResult.OK) return;
 
-            cbProd.SelectedIndexChanged += (s, e) =>
-            {
-                if (cbProd.SelectedItem is SanPham sp && sp.GiaVon > 0)
-                {
-                    numPrice.Value = Math.Min(numPrice.Maximum, sp.GiaVon);
-                }
-            };
+        var supplierId = (int)cboSupplier.SelectedValue!;
+        var importLines = lines.Select(x => new Line(x.MaSp, x.SoLuong, x.DonGia)).ToList();
+        await using var db = Program.Db();
+        await new InventoryService(db).ImportAsync(user.MaNd, supplierId, importLines);
+    }
 
-            btnAddLine.Click += (s, e) =>
-            {
-                if (cbProd.SelectedItem is not SanPham sp) return;
-                int qty = (int)numQty.Value;
-                decimal price = numPrice.Value;
+    async Task ShowReceiptDetailAsync()
+    {
+        var id = Ui.SelectedId(historyGrid);
+        await using var db = Program.Db();
+        var pn = await db.PhieuNhaps
+            .Include(x => x.NhaCungCap)
+            .Include(x => x.NguoiDung)
+            .Include(x => x.ChiTiet).ThenInclude(x => x.SanPham)
+            .SingleAsync(x => x.MaPn == id);
 
-                int existingIdx = pendingLines.FindIndex(x => x.ProductId == sp.MaSp);
-                if (existingIdx >= 0)
-                {
-                    var cur = pendingLines[existingIdx];
-                    pendingLines[existingIdx] = (cur.ProductId, cur.ProductName, cur.Quantity + qty, price);
-                }
-                else
-                {
-                    pendingLines.Add((sp.MaSp, sp.TenSp, qty, price));
-                }
-                RefreshLinesGrid();
-            };
+        using var f = new Form
+        {
+            Text = $"Chi tiết phiếu nhập #PN{pn.MaPn:D5}",
+            Width = 650,
+            Height = 450,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White
+        };
 
-            btnRemoveLine.Click += (s, e) =>
-            {
-                if (dgvLines.SelectedRows.Count == 0) return;
-                int prodId = (int)dgvLines.SelectedRows[0].Cells["ProductId"].Value;
-                pendingLines.RemoveAll(x => x.ProductId == prodId);
-                RefreshLinesGrid();
-            };
+        var info = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 76,
+            Padding = new Padding(12),
+            Text = $"Mã phiếu: #PN{pn.MaPn:D5}   |   Ngày nhập: {pn.NgayNhap:dd/MM/yyyy HH:mm}\n" +
+                   $"Nhà cung cấp: {pn.NhaCungCap?.TenNcc}   |   Người lập: {pn.NguoiDung?.HoTen}\n" +
+                   $"Tổng tiền: {pn.TongTien:N0} đ"
+        };
 
-            btnSubmit.Click += async (s, e) =>
-            {
-                if (cbSup.SelectedValue == null)
-                {
-                    MessageBox.Show("Vui lòng chọn nhà cung cấp.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+        var detailGrid = Ui.MakeGrid();
+        detailGrid.DataSource = pn.ChiTiet.Select(c => new
+        {
+            Mã_SP = $"#SP{c.MaSp:D4}",
+            Sản_Phẩm = c.SanPham?.TenSp ?? $"#{c.MaSp}",
+            Số_Lượng = c.SoLuong,
+            Đơn_Giá_Nhập = $"{c.DonGiaNhap:N0} đ",
+            Thành_Tiền = $"{c.ThanhTien:N0} đ"
+        }).ToList();
 
-                if (!pendingLines.Any())
-                {
-                    MessageBox.Show("Vui lòng thêm ít nhất một dòng sản phẩm vào phiếu nhập.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8) };
+        var close = Ui.MakeBtn("Đóng", BtnKind.Secondary, (_, _) => f.Close());
+        close.Dock = DockStyle.Right;
+        bottom.Controls.Add(close);
 
-                int supId = (int)cbSup.SelectedValue;
-                var items = pendingLines.Select(x => (x.ProductId, x.Quantity, x.ImportPrice)).ToList();
-
-                btnSubmit.Enabled = false;
-                btnSubmit.Text = "Đang lưu...";
-                try
-                {
-                    using var ctx = new ComputerStoreContext();
-                    var invService = new InventoryService(ctx);
-                    var (succ, msg, receiptId) = await invService.CreateImportReceiptAsync(_currentUserId, supId, items);
-
-                    string fullMsg = succ ? $"{msg}\nMã phiếu: #PN{receiptId:D5}" : msg;
-                    MessageBox.Show(fullMsg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                    if (succ)
-                    {
-                        dlg.Close();
-                        await LoadStockAsync();
-                        await LoadReceiptsAsync();
-                    }
-                }
-                finally
-                {
-                    btnSubmit.Enabled = true;
-                    btnSubmit.Text = "LƯU & CẬP NHẬT KHO";
-                }
-            };
-
-            dlg.Controls.AddRange(new Control[]
-            {
-                lblSup, cbSup, lblProd, cbProd, lblQty, numQty, lblPrice, numPrice,
-                btnAddLine, dgvLines, btnRemoveLine, lblTotal, btnSubmit, btnCancel
-            });
-            dlg.ShowDialog(this);
-        }
+        f.Controls.Add(detailGrid);
+        f.Controls.Add(info);
+        f.Controls.Add(bottom);
+        f.ShowDialog(this);
     }
 }

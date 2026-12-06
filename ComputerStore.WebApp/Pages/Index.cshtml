@@ -1,14 +1,7 @@
-@page
+﻿@page
 @model IndexModel
-@{
-    ViewData["Title"] = "Trang chủ";
-}
-
-<div class="text-center py-5">
-    <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Đang chuyển tiếp...</span>
-    </div>
-    <script>
-        window.location.href = '/Pos/Index';
-    </script>
-</div>
+@{ ViewData["Title"] = "Trang chủ | ComputerStore SGU"; }
+<section class="hero"><div><span class="hero-label">CHÍNH HÃNG 100% · BẢO HÀNH UY TÍN</span><h1>ComputerStore SGU – Hệ Thống Bán Lẻ<br class="desktop-only"/> Laptop &amp; PC Chính Hãng</h1><p>Đặt mua trực tuyến dễ dàng – Tự động áp dụng mã giảm giá tốt nhất cho đơn hàng của bạn.</p><div class="voucher-list">@foreach(var v in Model.Vouchers){<span>▣ &nbsp;Mã @v.MaCode: Giảm @v.TyLeGiam.ToString("0.##")% @if(v.DonHangToiThieu>0){<text>(Đơn từ @v.DonHangToiThieu.ToString("N0") đ)</text>}</span>}</div></div><a class="hero-cart" asp-page="/Shop/Cart">🛒 &nbsp;Xem Giỏ Hàng &amp; Đặt Mua</a></section>
+<div class="category-pills"><a class="category-pill @(Model.Category == null ? "active" : "")" asp-page="/Index">▦ &nbsp;Tất cả sản phẩm</a>@foreach(var c in Model.Categories){<a class="category-pill @(Model.Category == c.MaLoai ? "active" : "")" asp-page="/Index" asp-route-Category="@c.MaLoai">@c.TenLoai</a>}</div>
+<form method="get" class="filter-panel"><div class="filter-search"><label asp-for="Q">Tìm kiếm máy tính</label><input class="form-control" asp-for="Q" placeholder="⌕　Tên máy, #SP... CPU, RAM, RTX..."/></div><div><label asp-for="Category">Danh mục</label><select class="form-select" asp-for="Category"><option value="">-- Tất cả loại --</option>@foreach(var x in Model.Categories){<option value="@x.MaLoai">@x.TenLoai</option>}</select></div><div><label asp-for="Brand">Thương hiệu</label><select class="form-select" asp-for="Brand"><option value="">-- Tất cả hãng --</option>@foreach(var x in Model.Brands){<option value="@x.MaTh">@x.TenTh</option>}</select></div><div class="filter-prices"><label>Khoảng giá (VNĐ)</label><div><input class="form-control" asp-for="Min" type="number" min="0" placeholder="Từ..." aria-label="Giá từ"/><input class="form-control" asp-for="Max" type="number" min="0" placeholder="Đến..." aria-label="Giá đến"/></div></div><button class="btn btn-primary filter-button">⚑ &nbsp;Lọc</button><a class="btn btn-outline-secondary filter-button" asp-page="/Index">Đặt lại</a></form>
+<section class="catalog"><h2><span>▱</span> Danh mục sản phẩm <small>(@Model.Products.Count máy)</small></h2>@if(Model.Products.Count == 0){<div class="empty-state">Không tìm thấy sản phẩm phù hợp. Hãy thử thay đổi bộ lọc.</div>}<div class="product-grid">@foreach(var p in Model.Products){<article class="product-card"><div class="product-image">@if(!string.IsNullOrWhiteSpace(p.HinhAnh)){<img src="@p.HinhAnh" alt="@p.TenSp"/>}else{<span class="computer-icon" aria-hidden="true">▱</span>}<span class="stock-badge @(p.SoLuongTon > 0 ? "in-stock" : "out-stock")">@(p.SoLuongTon > 0 ? $"Còn {p.SoLuongTon} cái" : "Tạm hết hàng")</span></div><div class="product-content"><div class="product-meta"><span>@p.LoaiSanPham?.TenLoai</span><span class="meta-brand">@p.ThuongHieu?.TenTh</span><span>#SP@p.MaSp.ToString("D4")</span></div><h3><a asp-page="/Shop/Detail" asp-route-id="@p.MaSp">@p.TenSp</a></h3><p class="product-spec">@p.ThongSoKyThuat</p><div class="product-bottom"><strong>@p.GiaBan.ToString("N0") đ</strong><div class="product-actions"><a class="btn btn-outline-primary btn-sm" asp-page="/Shop/Detail" asp-route-id="@p.MaSp">Xem chi tiết</a><form method="post" asp-page="/Shop/Detail" asp-route-id="@p.MaSp"><input type="hidden" name="quantity" value="1"/><button class="btn btn-primary btn-sm" disabled="@(p.SoLuongTon <= 0)">🛒 Thêm giỏ</button></form></div></div></div></article>}</div></section>

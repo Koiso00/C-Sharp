@@ -1,605 +1,294 @@
-using ComputerStore.Core.Entities;
-using ComputerStore.Data;
+using ComputerStore.Core;
 using ComputerStore.Services;
-using System.Drawing;
-using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
 
-namespace ComputerStore.AdminApp
+namespace ComputerStore.AdminApp;
+
+public class UcProducts : UserControl
 {
-    public class UcProducts : UserControl
+    readonly NguoiDung user;
+    readonly Func<Task> onDataChanged;
+    readonly DataGridView grid = Ui.MakeGrid();
+    readonly TextBox txtSearch = new() { Width = 185, PlaceholderText = "Tìm mã, tên sản phẩm...", Margin = new Padding(3, 6, 4, 4) };
+    readonly ComboBox cboCategory = new() { Width = 145, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(3, 6, 4, 4) };
+    readonly ComboBox cboBrand = new() { Width = 130, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(3, 6, 4, 4) };
+    readonly ComboBox cboStatus = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(3, 6, 4, 4) };
+    readonly TextBox txtMin = new() { Width = 95, PlaceholderText = "Từ giá", Margin = new Padding(3, 6, 3, 4) };
+    readonly TextBox txtMax = new() { Width = 95, PlaceholderText = "Đến giá", Margin = new Padding(3, 6, 8, 4) };
+
+    List<SanPham> allProducts = [];
+    List<LoaiSanPham> categories = [];
+    List<ThuongHieu> brands = [];
+
+    public UcProducts(NguoiDung user, Func<Task> onDataChanged)
     {
-        private DataGridView dgvProducts = null!;
-        private TextBox txtSearch = null!;
-        private ComboBox cbCategory = null!;
-        private ComboBox cbBrand = null!;
-        private ComboBox cbStatus = null!;
-        private TextBox txtMinPrice = null!;
-        private TextBox txtMaxPrice = null!;
-        private Button btnDetail = null!;
-        private Button btnAdd = null!;
-        private Button btnEdit = null!;
-        private Button btnToggleHide = null!;
-        private bool _isLoading = false;
+        this.user = user;
+        this.onDataChanged = onDataChanged;
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
+        Padding = new Padding(12);
 
-        public UcProducts()
+        cboStatus.Items.AddRange(["-- Tất cả trạng thái --", "Đang bán", "Đã ẩn"]);
+        cboStatus.SelectedIndex = 0;
+
+        var topPanel = new Panel { Dock = DockStyle.Top, Height = 82, BackColor = Color.White };
+
+        var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, WrapContents = false, AutoScroll = true };
+        row1.Controls.Add(txtSearch);
+        row1.Controls.Add(cboCategory);
+        row1.Controls.Add(cboBrand);
+        row1.Controls.Add(cboStatus);
+        row1.Controls.Add(Ui.MakeBtn("Tìm / Lọc", BtnKind.Primary, (_, _) => ApplyFilter()));
+        row1.Controls.Add(Ui.MakeBtn("Đặt lại", BtnKind.Secondary, (_, _) => ResetFilter()));
+
+        var row2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, WrapContents = false, AutoScroll = true };
+        row2.Controls.Add(new Label { Text = "Giá bán:", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 9, 2, 4) });
+        row2.Controls.Add(txtMin);
+        row2.Controls.Add(new Label { Text = "-", AutoSize = true, Margin = new Padding(0, 9, 2, 4) });
+        row2.Controls.Add(txtMax);
+        row2.Controls.Add(Ui.MakeBtn("Chi tiết", BtnKind.Info, async (_, _) => await Ui.RunSafe(ShowDetailAsync)));
+        row2.Controls.Add(Ui.MakeBtn("+ Thêm", BtnKind.Success, async (_, _) => await Ui.RunSafe(() => EditAsync(true), NotifyChangedAsync)));
+        row2.Controls.Add(Ui.MakeBtn("Sửa", BtnKind.Warning, async (_, _) => await Ui.RunSafe(() => EditAsync(false), NotifyChangedAsync)));
+        row2.Controls.Add(Ui.MakeBtn("Ẩn / Mở", BtnKind.Danger, async (_, _) => await Ui.RunSafe(ToggleStatusAsync, NotifyChangedAsync)));
+
+        topPanel.Controls.Add(row2);
+        topPanel.Controls.Add(row1);
+
+        Controls.Add(grid);
+        Controls.Add(topPanel);
+    }
+
+    Task NotifyChangedAsync() => onDataChanged();
+
+    public async Task LoadDataAsync()
+    {
+        await using var db = Program.Db();
+        categories = await db.LoaiSanPhams.OrderBy(x => x.MaLoai).ToListAsync();
+        brands = await db.ThuongHieus.OrderBy(x => x.MaTh).ToListAsync();
+        allProducts = await db.SanPhams
+            .Include(x => x.LoaiSanPham)
+            .Include(x => x.ThuongHieu)
+            .OrderByDescending(x => x.MaSp)
+            .ToListAsync();
+
+        var selCat = cboCategory.SelectedIndex > 0 ? cboCategory.SelectedItem?.ToString() : null;
+        cboCategory.Items.Clear();
+        cboCategory.Items.Add("-- Tất cả danh mục --");
+        foreach (var c in categories) cboCategory.Items.Add(c.TenLoai);
+        cboCategory.SelectedIndex = selCat != null ? Math.Max(0, cboCategory.Items.IndexOf(selCat)) : 0;
+
+        var selBrand = cboBrand.SelectedIndex > 0 ? cboBrand.SelectedItem?.ToString() : null;
+        cboBrand.Items.Clear();
+        cboBrand.Items.Add("-- Tất cả hãng --");
+        foreach (var b in brands) cboBrand.Items.Add(b.TenTh);
+        cboBrand.SelectedIndex = selBrand != null ? Math.Max(0, cboBrand.Items.IndexOf(selBrand)) : 0;
+
+        ApplyFilter();
+    }
+
+    void ResetFilter()
+    {
+        txtSearch.Clear();
+        cboCategory.SelectedIndex = 0;
+        cboBrand.SelectedIndex = 0;
+        cboStatus.SelectedIndex = 0;
+        txtMin.Clear();
+        txtMax.Clear();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        var q = allProducts.AsEnumerable();
+        var term = txtSearch.Text.Trim();
+        if (term.Length > 0)
         {
-            InitializeComponent();
+            q = q.Where(x =>
+                $"#SP{x.MaSp:D4}".Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                x.TenSp.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                (x.ThongSoKyThuat?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false));
         }
 
-        private void InitializeComponent()
+        if (cboCategory.SelectedIndex > 0)
         {
-            this.Dock = DockStyle.Fill;
-            this.BackColor = Color.White;
-            this.Padding = new Padding(15);
-
-            var pnlTop = new Panel { Dock = DockStyle.Top, Height = 92 };
-
-            // Hàng 1: Tìm kiếm, Loại, Thương hiệu, Trạng thái
-            txtSearch = new TextBox
-            {
-                Location = new Point(0, 10),
-                Size = new Size(210, 28),
-                Font = new Font("Segoe UI", 9.5f),
-                PlaceholderText = "Tìm tên, mã (#SP...), cấu hình..."
-            };
-            txtSearch.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) await LoadDataAsync(); };
-
-            cbCategory = new ComboBox
-            {
-                Location = new Point(220, 10),
-                Size = new Size(165, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 9.5f)
-            };
-            cbCategory.SelectedIndexChanged += async (s, e) => { if (!_isLoading) await LoadDataAsync(); };
-
-            cbBrand = new ComboBox
-            {
-                Location = new Point(395, 10),
-                Size = new Size(155, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 9.5f)
-            };
-            cbBrand.SelectedIndexChanged += async (s, e) => { if (!_isLoading) await LoadDataAsync(); };
-
-            cbStatus = new ComboBox
-            {
-                Location = new Point(560, 10),
-                Size = new Size(155, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 9.5f)
-            };
-            cbStatus.Items.Add(new { Value = (bool?)null, Name = "-- Tất cả trạng thái --" });
-            cbStatus.Items.Add(new { Value = (bool?)true, Name = "Đang kinh doanh" });
-            cbStatus.Items.Add(new { Value = (bool?)false, Name = "Đã ẩn" });
-            cbStatus.DisplayMember = "Name";
-            cbStatus.ValueMember = "Value";
-            cbStatus.SelectedIndex = 0;
-            cbStatus.SelectedIndexChanged += async (s, e) => { if (!_isLoading) await LoadDataAsync(); };
-
-            var btnFilter = new Button
-            {
-                Text = "Tìm / Lọc",
-                Location = new Point(725, 9),
-                Size = new Size(85, 30),
-                BackColor = Color.FromArgb(13, 110, 253),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnFilter.Click += async (s, e) => await LoadDataAsync();
-
-            var btnReset = new Button
-            {
-                Text = "Đặt lại",
-                Location = new Point(818, 9),
-                Size = new Size(72, 30),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnReset.Click += async (s, e) =>
-            {
-                _isLoading = true;
-                txtSearch.Clear();
-                txtMinPrice.Clear();
-                txtMaxPrice.Clear();
-                if (cbCategory.Items.Count > 0) cbCategory.SelectedIndex = 0;
-                if (cbBrand.Items.Count > 0) cbBrand.SelectedIndex = 0;
-                cbStatus.SelectedIndex = 0;
-                _isLoading = false;
-                await LoadDataAsync();
-            };
-
-            // Hàng 2: Lọc giá & Nút nghiệp vụ
-            var lblPrice = new Label { Text = "Giá bán:", Location = new Point(0, 52), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            txtMinPrice = new TextBox { Location = new Point(62, 48), Size = new Size(110, 26), PlaceholderText = "Từ (VNĐ)" };
-            var lblDash = new Label { Text = "-", Location = new Point(176, 52), AutoSize = true };
-            txtMaxPrice = new TextBox { Location = new Point(188, 48), Size = new Size(110, 26), PlaceholderText = "Đến (VNĐ)" };
-
-            btnDetail = new Button
-            {
-                Text = "Chi tiết",
-                Location = new Point(320, 47),
-                Size = new Size(80, 30),
-                BackColor = Color.FromArgb(13, 202, 240),
-                ForeColor = Color.Black,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnDetail.Click += async (s, e) =>
-            {
-                var selected = await GetSelectedProductAsync();
-                if (selected != null) ShowProductDetailDialog(selected);
-            };
-
-            btnAdd = new Button
-            {
-                Text = "+ Thêm",
-                Location = new Point(410, 47),
-                Size = new Size(80, 30),
-                BackColor = Color.FromArgb(25, 135, 84),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnAdd.Click += async (s, e) => await ShowAddEditDialogAsync(null);
-
-            btnEdit = new Button
-            {
-                Text = "Sửa",
-                Location = new Point(500, 47),
-                Size = new Size(70, 30),
-                BackColor = Color.FromArgb(255, 193, 7),
-                ForeColor = Color.Black,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnEdit.Click += async (s, e) =>
-            {
-                var selected = await GetSelectedProductAsync();
-                if (selected != null) await ShowAddEditDialogAsync(selected);
-            };
-
-            btnToggleHide = new Button
-            {
-                Text = "Ẩn / Mở bán",
-                Location = new Point(580, 47),
-                Size = new Size(105, 30),
-                BackColor = Color.FromArgb(220, 53, 69),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnToggleHide.Click += async (s, e) => await DoToggleHideAsync();
-
-            pnlTop.Controls.AddRange(new Control[]
-            {
-                txtSearch, cbCategory, cbBrand, cbStatus, btnFilter, btnReset,
-                lblPrice, txtMinPrice, lblDash, txtMaxPrice, btnDetail, btnAdd, btnEdit, btnToggleHide
-            });
-
-            dgvProducts = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = Color.WhiteSmoke,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                MultiSelect = false,
-                ReadOnly = true,
-                AllowUserToAddRows = false,
-                RowHeadersVisible = false,
-                Font = new Font("Segoe UI", 9)
-            };
-            dgvProducts.DoubleClick += async (s, e) =>
-            {
-                var selected = await GetSelectedProductAsync();
-                if (selected != null) ShowProductDetailDialog(selected);
-            };
-
-            this.Controls.Add(dgvProducts);
-            this.Controls.Add(pnlTop);
-
-            this.Load += async (s, e) =>
-            {
-                _isLoading = true;
-                await LoadFiltersAsync();
-                _isLoading = false;
-                await LoadDataAsync();
-            };
+            var cat = cboCategory.SelectedItem?.ToString();
+            q = q.Where(x => x.LoaiSanPham?.TenLoai == cat);
         }
 
-        private async Task LoadFiltersAsync()
+        if (cboBrand.SelectedIndex > 0)
         {
-            using var context = new ComputerStoreContext();
-            var productService = new ProductService(context);
-
-            var cats = await productService.GetCategoriesAsync();
-            cbCategory.Items.Clear();
-            cbCategory.Items.Add(new { Id = 0, Name = "-- Tất cả danh mục --" });
-            foreach (var c in cats) cbCategory.Items.Add(new { Id = c.MaLoai, Name = c.TenLoai });
-            cbCategory.DisplayMember = "Name";
-            cbCategory.ValueMember = "Id";
-            cbCategory.SelectedIndex = 0;
-
-            var brands = await productService.GetBrandsAsync();
-            cbBrand.Items.Clear();
-            cbBrand.Items.Add(new { Id = 0, Name = "-- Tất cả hãng --" });
-            foreach (var b in brands) cbBrand.Items.Add(new { Id = b.MaTh, Name = b.TenTh });
-            cbBrand.DisplayMember = "Name";
-            cbBrand.ValueMember = "Id";
-            cbBrand.SelectedIndex = 0;
+            var brand = cboBrand.SelectedItem?.ToString();
+            q = q.Where(x => x.ThuongHieu?.TenTh == brand);
         }
 
-        public async Task LoadDataAsync()
+        if (cboStatus.SelectedIndex == 1) q = q.Where(x => x.TrangThai);
+        else if (cboStatus.SelectedIndex == 2) q = q.Where(x => !x.TrangThai);
+
+        if (decimal.TryParse(txtMin.Text.Trim(), out var minP)) q = q.Where(x => x.GiaBan >= minP);
+        if (decimal.TryParse(txtMax.Text.Trim(), out var maxP)) q = q.Where(x => x.GiaBan <= maxP);
+
+        grid.DataSource = q.Select(x => new
         {
-            decimal? minPrice = null;
-            decimal? maxPrice = null;
+            x.MaSp,
+            Mã = $"#SP{x.MaSp:D4}",
+            Tên_Sản_Phẩm = x.TenSp,
+            Loại = x.LoaiSanPham?.TenLoai ?? "",
+            Hãng = x.ThuongHieu?.TenTh ?? "",
+            Giá_Vốn = $"{x.GiaVon:N0} đ",
+            Giá_Bán = $"{x.GiaBan:N0} đ",
+            Tồn_Kho = x.SoLuongTon,
+            Ngưỡng_Báo = x.NguongCanhBao,
+            Trạng_Thái = x.TrangThai ? "Đang bán" : "Đã ẩn"
+        }).ToList();
+    }
 
-            if (!string.IsNullOrWhiteSpace(txtMinPrice.Text))
-            {
-                if (!decimal.TryParse(txtMinPrice.Text.Trim(), out decimal minVal))
-                {
-                    MessageBox.Show("Mức giá tối thiểu không hợp lệ.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtMinPrice.Focus();
-                    return;
-                }
-                minPrice = minVal;
-            }
+    Task ShowDetailAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        var p = allProducts.Single(x => x.MaSp == id);
 
-            if (!string.IsNullOrWhiteSpace(txtMaxPrice.Text))
-            {
-                if (!decimal.TryParse(txtMaxPrice.Text.Trim(), out decimal maxVal))
-                {
-                    MessageBox.Show("Mức giá tối đa không hợp lệ.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtMaxPrice.Focus();
-                    return;
-                }
-                maxPrice = maxVal;
-            }
+        using var f = new Form
+        {
+            Text = $"Chi tiết sản phẩm #SP{p.MaSp:D4}",
+            Width = 560,
+            Height = 520,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
 
-            if (!ProductService.IsValidPriceRange(minPrice, maxPrice))
-            {
-                MessageBox.Show("Khoảng giá lọc không hợp lệ (không được âm và giá từ phải <= giá đến).", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+        var box = new TextBox
+        {
+            Multiline = true,
+            ReadOnly = true,
+            Dock = DockStyle.Fill,
+            ScrollBars = ScrollBars.Vertical,
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.None,
+            Padding = new Padding(12),
+            Text =
+                $"Mã sản phẩm: #SP{p.MaSp:D4} (ID: {p.MaSp})\r\n" +
+                $"Tên sản phẩm: {p.TenSp}\r\n" +
+                $"Loại: {p.LoaiSanPham?.TenLoai}\r\n" +
+                $"Thương hiệu: {p.ThuongHieu?.TenTh}\r\n" +
+                $"Đơn vị tính: {p.DonViTinh}\r\n" +
+                $"Giá vốn: {p.GiaVon:N0} đ\r\n" +
+                $"Tỷ lệ lợi nhuận: {p.TyLeLoiNhuan:P0}\r\n" +
+                $"Giá bán: {p.GiaBan:N0} đ\r\n" +
+                $"Tồn kho: {p.SoLuongTon} | Ngưỡng cảnh báo: {p.NguongCanhBao}\r\n" +
+                $"Trạng thái: {(p.TrangThai ? "Đang bán" : "Đã ẩn")}\r\n" +
+                $"URL hình ảnh: {p.HinhAnh ?? "(Không có)"}\r\n\r\n" +
+                $"--- Thông số kỹ thuật ---\r\n{p.ThongSoKyThuat ?? "(Chưa cập nhật)"}\r\n\r\n" +
+                $"--- Mô tả ---\r\n{p.MoTa ?? "(Chưa cập nhật)"}"
+        };
 
-            try
-            {
-                int? catId = null;
-                if (cbCategory.SelectedItem != null)
-                {
-                    dynamic selectedCat = cbCategory.SelectedItem;
-                    if (selectedCat.Id > 0) catId = selectedCat.Id;
-                }
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 44, Padding = new Padding(8) };
+        var close = Ui.MakeBtn("Đóng", BtnKind.Secondary, (_, _) => f.Close());
+        close.Dock = DockStyle.Right;
+        bottom.Controls.Add(close);
 
-                int? brandId = null;
-                if (cbBrand.SelectedItem != null)
-                {
-                    dynamic selectedBrand = cbBrand.SelectedItem;
-                    if (selectedBrand.Id > 0) brandId = selectedBrand.Id;
-                }
+        var wrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
+        wrap.Controls.Add(box);
+        f.Controls.Add(wrap);
+        f.Controls.Add(bottom);
+        f.ShowDialog(this);
+        return Task.CompletedTask;
+    }
 
-                bool? isActive = null;
-                if (cbStatus.SelectedItem != null)
-                {
-                    dynamic selectedStatus = cbStatus.SelectedItem;
-                    isActive = selectedStatus.Value;
-                }
+    async Task EditAsync(bool add)
+    {
+        var p = add ? new SanPham() : allProducts.Single(x => x.MaSp == Ui.SelectedId(grid));
 
-                using var context = new ComputerStoreContext();
-                var productService = new ProductService(context);
-                var list = await productService.GetProductsAsync(
-                    txtSearch.Text.Trim(), catId, brandId, activeOnly: false, minPrice: minPrice, maxPrice: maxPrice, isActive: isActive);
+        using var f = new Form
+        {
+            Text = add ? "Thêm sản phẩm mới" : $"Cập nhật sản phẩm #SP{p.MaSp:D4}",
+            Width = 540,
+            Height = 620,
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
 
-                dgvProducts.DataSource = list.Select(p => new
-                {
-                    p.MaSp,
-                    Mã = "#SP" + p.MaSp.ToString("D4"),
-                    Tên_Sản_Phẩm = p.TenSp,
-                    Loại = p.LoaiSanPham?.TenLoai,
-                    Hãng = p.ThuongHieu?.TenTh,
-                    Giá_Vốn = p.GiaVon.ToString("N0") + " đ",
-                    Giá_Bán = p.GiaBan.ToString("N0") + " đ",
-                    Tồn_Kho = p.SoLuongTon,
-                    Ngưỡng_Báo = p.NguongCanhBao,
-                    Trạng_Thái = p.TrangThai ? "Đang bán" : "Đã ẩn"
-                }).ToList();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải sản phẩm: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            Padding = new Padding(14),
+            AutoScroll = true
+        };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        var txtName = new TextBox { Text = p.TenSp, Dock = DockStyle.Fill };
+        var cboCat = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        cboCat.DataSource = categories.ToList();
+        cboCat.DisplayMember = nameof(LoaiSanPham.TenLoai);
+        cboCat.ValueMember = nameof(LoaiSanPham.MaLoai);
+        if (!add && categories.Any(x => x.MaLoai == p.MaLoai)) cboCat.SelectedValue = p.MaLoai;
+
+        var cboBr = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        cboBr.DataSource = brands.ToList();
+        cboBr.DisplayMember = nameof(ThuongHieu.TenTh);
+        cboBr.ValueMember = nameof(ThuongHieu.MaTh);
+        if (!add && brands.Any(x => x.MaTh == p.MaTh)) cboBr.SelectedValue = p.MaTh;
+
+        var txtPrice = new TextBox { Text = p.GiaBan.ToString("0.##"), Dock = DockStyle.Fill };
+        var txtMargin = new TextBox { Text = p.TyLeLoiNhuan.ToString("0.##"), Dock = DockStyle.Fill };
+        var txtThreshold = new TextBox { Text = p.NguongCanhBao.ToString(), Dock = DockStyle.Fill };
+        var txtImg = new TextBox { Text = p.HinhAnh ?? "", Dock = DockStyle.Fill };
+        var txtSpecs = new TextBox { Text = p.ThongSoKyThuat ?? "", Multiline = true, Height = 90, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
+        var txtDesc = new TextBox { Text = p.MoTa ?? "", Multiline = true, Height = 80, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
+
+        void AddRow(string label, Control ctrl, int height = 34)
+        {
+            var r = panel.RowCount++;
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            panel.Controls.Add(new Label { Text = label, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9, FontStyle.Bold) }, 0, r);
+            panel.Controls.Add(ctrl, 1, r);
         }
 
-        private async Task<SanPham?> GetSelectedProductAsync()
-        {
-            if (dgvProducts.SelectedRows.Count == 0)
-            {
-                MessageBox.Show("Vui lòng chọn một sản phẩm.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return null;
-            }
+        AddRow("Tên sản phẩm:", txtName);
+        AddRow("Loại sản phẩm:", cboCat);
+        AddRow("Thương hiệu:", cboBr);
+        AddRow("Giá bán (VNĐ):", txtPrice);
+        AddRow("Tỷ lệ lợi nhuận:", txtMargin);
+        AddRow("Ngưỡng cảnh báo:", txtThreshold);
+        AddRow("URL hình ảnh:", txtImg);
+        AddRow("Thông số kỹ thuật:", txtSpecs, 98);
+        AddRow("Mô tả:", txtDesc, 88);
 
-            int id = (int)dgvProducts.SelectedRows[0].Cells["MaSp"].Value;
-            using var context = new ComputerStoreContext();
-            var productService = new ProductService(context);
-            var sp = await productService.GetProductByIdAsync(id);
-            if (sp == null)
-            {
-                MessageBox.Show("Sản phẩm không còn tồn tại.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                await LoadDataAsync();
-            }
-            return sp;
-        }
+        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10, 6, 10, 6) };
+        var btnSave = Ui.MakeBtn("Lưu sản phẩm", BtnKind.Success, (_, _) => { f.DialogResult = DialogResult.OK; f.Close(); });
+        var btnCancel = Ui.MakeBtn("Hủy", BtnKind.Secondary, (_, _) => { f.DialogResult = DialogResult.Cancel; f.Close(); });
+        bottom.Controls.Add(btnCancel);
+        bottom.Controls.Add(btnSave);
 
-        private void ShowProductDetailDialog(SanPham sp)
-        {
-            var dlg = new Form
-            {
-                Text = $"Chi tiết sản phẩm #SP{sp.MaSp:D4}",
-                Size = new Size(640, 470),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Color.White
-            };
+        f.Controls.Add(panel);
+        f.Controls.Add(bottom);
+        f.AcceptButton = btnSave;
 
-            var pic = new PictureBox
-            {
-                Location = new Point(20, 20),
-                Size = new Size(180, 180),
-                BorderStyle = BorderStyle.FixedSingle,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(248, 250, 252)
-            };
-            if (!string.IsNullOrWhiteSpace(sp.HinhAnh))
-            {
-                try
-                {
-                    if (File.Exists(sp.HinhAnh)) pic.Image = Image.FromFile(sp.HinhAnh);
-                    else if (Uri.TryCreate(sp.HinhAnh, UriKind.Absolute, out _)) pic.LoadAsync(sp.HinhAnh);
-                }
-                catch { /* Bỏ qua nếu ảnh không hợp lệ */ }
-            }
+        if (f.ShowDialog(this) != DialogResult.OK) return;
 
-            var lblInfo = new Label
-            {
-                Location = new Point(215, 20),
-                Size = new Size(390, 205),
-                Font = new Font("Segoe UI", 9.5f),
-                Text = $"Mã SP: #SP{sp.MaSp:D4}\n" +
-                       $"Tên máy tính: {sp.TenSp}\n" +
-                       $"Nhóm hàng: {sp.LoaiSanPham?.TenLoai ?? "-"}   |   Thương hiệu: {sp.ThuongHieu?.TenTh ?? "-"}\n" +
-                       $"Đơn vị tính: {sp.DonViTinh}   |   Trạng thái: {(sp.TrangThai ? "Đang kinh doanh" : "Đã ẩn")}\n" +
-                       $"Giá vốn: {sp.GiaVon:N0} đ   |   Tỷ lệ LN: {(sp.TyLeLoiNhuan * 100):N0}%\n" +
-                       $"Giá bán: {sp.GiaBan:N0} đ\n" +
-                       $"Tồn kho: {sp.SoLuongTon}   |   Ngưỡng cảnh báo: {sp.NguongCanhBao}"
-            };
+        p.TenSp = txtName.Text.Trim();
+        p.MaLoai = (int)(cboCat.SelectedValue ?? 1);
+        p.MaTh = (int)(cboBr.SelectedValue ?? 1);
+        p.GiaBan = decimal.Parse(txtPrice.Text.Trim());
+        p.TyLeLoiNhuan = decimal.Parse(txtMargin.Text.Trim());
+        p.NguongCanhBao = int.Parse(txtThreshold.Text.Trim());
+        p.HinhAnh = string.IsNullOrWhiteSpace(txtImg.Text) ? null : txtImg.Text.Trim();
+        p.ThongSoKyThuat = string.IsNullOrWhiteSpace(txtSpecs.Text) ? null : txtSpecs.Text.Trim();
+        p.MoTa = string.IsNullOrWhiteSpace(txtDesc.Text) ? null : txtDesc.Text.Trim();
 
-            var lblSpecsTitle = new Label { Text = "Thông số kỹ thuật:", Location = new Point(20, 225), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtSpecs = new TextBox
-            {
-                Location = new Point(20, 248),
-                Size = new Size(585, 65),
-                Multiline = true,
-                ReadOnly = true,
-                BackColor = Color.FromArgb(248, 250, 252),
-                Text = sp.ThongSoKyThuat ?? "(Chưa cập nhật)"
-            };
+        await using var db = Program.Db();
+        await new ProductService(db).SaveAsync(user.MaNd, p);
+    }
 
-            var lblDescTitle = new Label { Text = "Mô tả:", Location = new Point(20, 322), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtDesc = new TextBox
-            {
-                Location = new Point(20, 345),
-                Size = new Size(585, 65),
-                Multiline = true,
-                ReadOnly = true,
-                BackColor = Color.FromArgb(248, 250, 252),
-                Text = sp.MoTa ?? "(Chưa có mô tả)"
-            };
-
-            dlg.Controls.AddRange(new Control[] { pic, lblInfo, lblSpecsTitle, txtSpecs, lblDescTitle, txtDesc });
-            dlg.ShowDialog(this);
-        }
-
-        private async Task DoToggleHideAsync()
-        {
-            var sp = await GetSelectedProductAsync();
-            if (sp == null) return;
-
-            string action = sp.TrangThai ? "ẩn (ngừng kinh doanh)" : "mở kinh doanh lại";
-            var confirm = MessageBox.Show($"Bạn có chắc chắn muốn {action} sản phẩm '{sp.TenSp}'?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (confirm != DialogResult.Yes) return;
-
-            using var context = new ComputerStoreContext();
-            var productService = new ProductService(context);
-            var (success, msg) = sp.TrangThai
-                ? await productService.HideProductAsync(sp.MaSp)
-                : await productService.ToggleHideProductAsync(sp.MaSp);
-
-            MessageBox.Show(msg, "Kết quả", MessageBoxButtons.OK, success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-            await LoadDataAsync();
-        }
-
-        private async Task ShowAddEditDialogAsync(SanPham? sp)
-        {
-            bool isNew = sp == null;
-            var dlg = new Form
-            {
-                Text = isNew ? "Thêm mới máy tính" : "Chỉnh sửa máy tính",
-                Size = new Size(560, 600),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false
-            };
-
-            var lblName = new Label { Text = "Tên máy tính (*):", Location = new Point(25, 18), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtName = new TextBox { Text = sp?.TenSp ?? "", Location = new Point(25, 40), Size = new Size(495, 25) };
-
-            var lblCat = new Label { Text = "Loại máy tính (*):", Location = new Point(25, 72), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var cbDlgCat = new ComboBox { Location = new Point(25, 94), Size = new Size(165, 25), DropDownStyle = ComboBoxStyle.DropDownList };
-
-            var lblBrand = new Label { Text = "Thương hiệu (*):", Location = new Point(205, 72), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var cbDlgBrand = new ComboBox { Location = new Point(205, 94), Size = new Size(165, 25), DropDownStyle = ComboBoxStyle.DropDownList };
-
-            var lblUnit = new Label { Text = "Đơn vị tính:", Location = new Point(385, 72), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtUnit = new TextBox { Text = sp?.DonViTinh ?? "Cái", Location = new Point(385, 94), Size = new Size(135, 25) };
-
-            var lblCost = new Label { Text = "Giá vốn (VNĐ):", Location = new Point(25, 128), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numCost = new NumericUpDown { Location = new Point(25, 150), Size = new Size(165, 25), Maximum = 1000000000, Value = sp?.GiaVon ?? 10000000 };
-
-            var lblMargin = new Label { Text = "Tỷ lệ LN (%):", Location = new Point(205, 128), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numMargin = new NumericUpDown { Location = new Point(205, 150), Size = new Size(105, 25), Maximum = 500, Value = (sp?.TyLeLoiNhuan ?? 0.2m) * 100m };
-
-            var lblPrice = new Label { Text = "Giá bán (VNĐ) (*):", Location = new Point(325, 128), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numPrice = new NumericUpDown { Location = new Point(325, 150), Size = new Size(195, 25), Maximum = 1000000000, Value = sp?.GiaBan ?? 12000000 };
-
-            var lblImg = new Label { Text = "Hình ảnh (Đường dẫn / URL):", Location = new Point(25, 184), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtImg = new TextBox { Text = sp?.HinhAnh ?? "", Location = new Point(25, 206), Size = new Size(405, 25) };
-            var btnBrowse = new Button { Text = "Chọn...", Location = new Point(438, 205), Size = new Size(82, 27) };
-            btnBrowse.Click += (s, e) =>
-            {
-                using var ofd = new OpenFileDialog { Filter = "Image Files|*.jpg;*.jpeg;*.png;*.webp;*.bmp" };
-                if (ofd.ShowDialog(dlg) == DialogResult.OK) txtImg.Text = ofd.FileName;
-            };
-
-            var lblSpecs = new Label { Text = "Thông số kỹ thuật (CPU, RAM, SSD, VGA):", Location = new Point(25, 240), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtSpecs = new TextBox { Text = sp?.ThongSoKyThuat ?? "", Location = new Point(25, 262), Size = new Size(495, 65), Multiline = true };
-
-            var lblDesc = new Label { Text = "Mô tả sản phẩm:", Location = new Point(25, 336), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var txtDesc = new TextBox { Text = sp?.MoTa ?? "", Location = new Point(25, 358), Size = new Size(495, 65), Multiline = true };
-
-            var lblWarn = new Label { Text = "Ngưỡng cảnh báo tồn:", Location = new Point(25, 434), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            var numWarn = new NumericUpDown { Location = new Point(25, 456), Size = new Size(130, 25), Value = sp?.NguongCanhBao ?? 5 };
-
-            var chkActive = new CheckBox
-            {
-                Text = "Đang kinh doanh (bỏ chọn để ẩn)",
-                Location = new Point(190, 458),
-                AutoSize = true,
-                Checked = sp?.TrangThai ?? true,
-                Enabled = !isNew
-            };
-
-            var btnSave = new Button { Text = "LƯU DỮ LIỆU", Location = new Point(135, 505), Size = new Size(160, 40), BackColor = Color.FromArgb(13, 110, 253), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            var btnCancel = new Button { Text = "Hủy", Location = new Point(310, 505), Size = new Size(100, 40), BackColor = Color.FromArgb(108, 117, 125), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            btnCancel.Click += (s, e) => dlg.Close();
-
-            try
-            {
-                using var ctx = new ComputerStoreContext();
-                var prodService = new ProductService(ctx);
-                var cats = await prodService.GetCategoriesAsync();
-                cbDlgCat.DataSource = cats;
-                cbDlgCat.DisplayMember = "TenLoai";
-                cbDlgCat.ValueMember = "MaLoai";
-                if (sp != null) cbDlgCat.SelectedValue = sp.MaLoai;
-
-                var brands = await prodService.GetBrandsAsync();
-                cbDlgBrand.DataSource = brands;
-                cbDlgBrand.DisplayMember = "TenTh";
-                cbDlgBrand.ValueMember = "MaTh";
-                if (sp != null) cbDlgBrand.SelectedValue = sp.MaTh;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải thông tin danh mục: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            btnSave.Click += async (s, e) =>
-            {
-                if (string.IsNullOrWhiteSpace(txtName.Text))
-                {
-                    MessageBox.Show("Vui lòng nhập tên máy tính.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    txtName.Focus();
-                    return;
-                }
-
-                if (cbDlgCat.SelectedValue == null || cbDlgBrand.SelectedValue == null)
-                {
-                    MessageBox.Show("Vui lòng chọn loại máy và thương hiệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                btnSave.Enabled = false;
-                btnSave.Text = "Đang lưu...";
-                try
-                {
-                    using var ctx = new ComputerStoreContext();
-                    var prodService = new ProductService(ctx);
-
-                    if (isNew)
-                    {
-                        var newSp = new SanPham
-                        {
-                            TenSp = txtName.Text.Trim(),
-                            DonViTinh = txtUnit.Text.Trim(),
-                            MaLoai = (int)cbDlgCat.SelectedValue!,
-                            MaTh = (int)cbDlgBrand.SelectedValue!,
-                            GiaVon = numCost.Value,
-                            TyLeLoiNhuan = numMargin.Value / 100m,
-                            GiaBan = numPrice.Value,
-                            HinhAnh = txtImg.Text.Trim(),
-                            ThongSoKyThuat = txtSpecs.Text.Trim(),
-                            MoTa = txtDesc.Text.Trim(),
-                            NguongCanhBao = (int)numWarn.Value,
-                            SoLuongTon = 0,
-                            TrangThai = true
-                        };
-                        var (succ, msg, _) = await prodService.AddProductAsync(newSp);
-                        MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                        if (succ) dlg.Close();
-                    }
-                    else
-                    {
-                        var existing = await prodService.GetProductByIdAsync(sp!.MaSp);
-                        if (existing != null)
-                        {
-                            existing.TenSp = txtName.Text.Trim();
-                            existing.DonViTinh = txtUnit.Text.Trim();
-                            existing.MaLoai = (int)cbDlgCat.SelectedValue!;
-                            existing.MaTh = (int)cbDlgBrand.SelectedValue!;
-                            existing.GiaVon = numCost.Value;
-                            existing.TyLeLoiNhuan = numMargin.Value / 100m;
-                            existing.GiaBan = numPrice.Value;
-                            existing.HinhAnh = txtImg.Text.Trim();
-                            existing.ThongSoKyThuat = txtSpecs.Text.Trim();
-                            existing.MoTa = txtDesc.Text.Trim();
-                            existing.NguongCanhBao = (int)numWarn.Value;
-                            existing.TrangThai = chkActive.Checked;
-
-                            var (succ, msg) = await prodService.UpdateProductAsync(existing);
-                            MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, succ ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-                            if (succ) dlg.Close();
-                        }
-                    }
-                    await LoadDataAsync();
-                }
-                finally
-                {
-                    btnSave.Enabled = true;
-                    btnSave.Text = "LƯU DỮ LIỆU";
-                }
-            };
-
-            dlg.Controls.AddRange(new Control[]
-            {
-                lblName, txtName, lblCat, cbDlgCat, lblBrand, cbDlgBrand, lblUnit, txtUnit,
-                lblCost, numCost, lblMargin, numMargin, lblPrice, numPrice,
-                lblImg, txtImg, btnBrowse, lblSpecs, txtSpecs, lblDesc, txtDesc,
-                lblWarn, numWarn, chkActive, btnSave, btnCancel
-            });
-            dlg.ShowDialog(this);
-        }
+    async Task ToggleStatusAsync()
+    {
+        var id = Ui.SelectedId(grid);
+        var p = allProducts.Single(x => x.MaSp == id);
+        p.TrangThai = !p.TrangThai;
+        await using var db = Program.Db();
+        await new ProductService(db).SaveAsync(user.MaNd, p);
     }
 }
