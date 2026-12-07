@@ -38,3 +38,6 @@ D:\IT\C#\C-Sharp\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.dll
 D:\IT\C#\C-Sharp\ComputerStore.Data\obj\Debug\net10.0\refint\ComputerStore.Data.dll
 D:\IT\C#\C-Sharp\ComputerStore.Data\obj\Debug\net10.0\ComputerStore.Data.pdb
 D:\IT\C#\C-Sharp\ComputerStore.Data\obj\Debug\net10.0\ref\ComputerStore.Data.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Data.deps.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Data.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Data.pdb

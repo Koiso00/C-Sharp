@@ -305,3 +305,12 @@ D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\refint\ComputerStore.Web
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\ComputerStore.WebApp.pdb
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\ComputerStore.WebApp.genruntimeconfig.cache
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\ref\ComputerStore.WebApp.dll
+D:\IT\C#\C-Sharp\_verification_output\appsettings.Development.json
+D:\IT\C#\C-Sharp\_verification_output\appsettings.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.staticwebassets.runtime.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.staticwebassets.endpoints.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.exe
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.deps.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.runtimeconfig.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.WebApp.pdb

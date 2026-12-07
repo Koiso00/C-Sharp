@@ -167,3 +167,8 @@ D:\IT\C#\C-Sharp\ComputerStore.AdminApp\obj\Debug\net10.0-windows\refint\Compute
 D:\IT\C#\C-Sharp\ComputerStore.AdminApp\obj\Debug\net10.0-windows\ComputerStore.AdminApp.pdb
 D:\IT\C#\C-Sharp\ComputerStore.AdminApp\obj\Debug\net10.0-windows\ComputerStore.AdminApp.genruntimeconfig.cache
 D:\IT\C#\C-Sharp\ComputerStore.AdminApp\obj\Debug\net10.0-windows\ref\ComputerStore.AdminApp.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.AdminApp.exe
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.AdminApp.deps.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.AdminApp.runtimeconfig.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.AdminApp.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.AdminApp.pdb

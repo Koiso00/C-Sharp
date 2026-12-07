@@ -21,9 +21,11 @@ if(args.Contains("--integration")) {
  // Pending orders reserve stock and voucher slots; cancellation releases both.
  var fresh=await testDb.SanPhams.FirstAsync(x=>x.SoLuongTon>0); var avail=fresh.SoLuongTon;
  var pendingOrder=await svc.CreateCustomerOrderAsync(customer.MaNd,new[]{new ComputerStore.Services.Line(fresh.MaSp,avail)},"Địa chỉ","TienMat");
+ if(await new ComputerStore.Services.ProductService(testDb).AvailableStockAsync(fresh.MaSp)!=0)throw new Exception("Available stock includes reserved items");
  bool stockRejected=false; try { await svc.CreateCustomerOrderAsync(customer.MaNd,new[]{new ComputerStore.Services.Line(fresh.MaSp,1)},"Địa chỉ","TienMat"); } catch(InvalidOperationException) { stockRejected=true; }
  if(!stockRejected) throw new Exception("Pending order did not reserve stock");
  await svc.CancelAsync(customer.MaNd,pendingOrder.MaDh);
+ if(await new ComputerStore.Services.ProductService(testDb).AvailableStockAsync(fresh.MaSp)!=avail)throw new Exception("Available stock was not restored after cancellation");
  var transfer=await svc.CreateCustomerOrderAsync(customer.MaNd,new[]{new ComputerStore.Services.Line(fresh.MaSp,1)},"Địa chỉ","ChuyenKhoan");
  await svc.ProcessPaymentAsync(admin.MaNd,transfer.MaDh,true);
  bool cancelRejected=false; try { await svc.CancelAsync(customer.MaNd,transfer.MaDh); } catch(InvalidOperationException) { cancelRejected=true; }

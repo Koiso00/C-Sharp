@@ -1,0 +1,316 @@
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (47ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (105ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+      IF EXISTS
+          (SELECT *
+           FROM [sys].[objects] o
+           WHERE [o].[type] = 'U'
+           AND [o].[is_ms_shipped] = 0
+           AND [o].[object_id] NOT IN (SELECT [ep].[major_id]
+              FROM [sys].[extended_properties] AS [ep]
+              WHERE [ep].[minor_id] = 0
+                  AND [ep].[class] = 1
+                  AND [ep].[name] = N'microsoft_database_tools_support'
+          )
+      )
+      SELECT 1 ELSE SELECT 0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (26ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://127.0.0.1:5169
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\IT\C#\C-Sharp\ComputerStore.WebApp
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (59ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan], [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai], [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [SanPhams] AS [s]
+      INNER JOIN [LoaiSanPhams] AS [l] ON [s].[MaLoai] = [l].[MaLoai]
+      INNER JOIN [ThuongHieus] AS [t] ON [s].[MaTh] = [t].[MaTh]
+      WHERE [s].[TrangThai] = CAST(1 AS bit)
+      ORDER BY [s].[TenSp]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (58ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai]
+      FROM [LoaiSanPhams] AS [l]
+      WHERE [l].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [ThuongHieus] AS [t]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (94ms) [Parameters=[@now='?' (DbType = DateTime2)], CommandType='Text', CommandTimeout='30']
+      SELECT [k].[MaKm], [k].[DaSuDung], [k].[DonHangToiThieu], [k].[GiamToiDa], [k].[MaCode], [k].[NgayBatDau], [k].[NgayKetThuc], [k].[SoLuong], [k].[TenKm], [k].[TrangThai], [k].[TyLeGiam]
+      FROM [KhuyenMais] AS [k]
+      WHERE [k].[TrangThai] = CAST(1 AS bit) AND [k].[NgayBatDau] <= @now AND [k].[NgayKetThuc] >= @now AND [k].[DaSuDung] < [k].[SoLuong]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (32ms) [Parameters=[@id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan], [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai], [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [SanPhams] AS [s]
+      INNER JOIN [LoaiSanPhams] AS [l] ON [s].[MaLoai] = [l].[MaLoai]
+      INNER JOIN [ThuongHieus] AS [t] ON [s].[MaTh] = [t].[MaTh]
+      WHERE [s].[MaSp] = @id AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (50ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[SoLuongTon]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @productId AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (27ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT COALESCE(SUM([c].[SoLuong]), 0)
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @productId AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+warn: Microsoft.EntityFrameworkCore.Query[10102]
+      The query uses a row limiting operator ('Skip'/'Take') without an 'OrderBy' operator. This may lead to unpredictable results. If the 'Distinct' operator is used after 'OrderBy', then make sure to use the 'OrderBy' operator after 'Distinct' as the ordering would otherwise get erased.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (8ms) [Parameters=[@p='?' (DbType = Int32), @p_MaLoai='?' (DbType = Int32), @id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(@p) [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[TrangThai] = CAST(1 AS bit) AND [s].[MaLoai] = @p_MaLoai AND [s].[MaSp] <> @id
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (7ms) [Parameters=[@p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[SoLuongTon]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @productId AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT COALESCE(SUM([c].[SoLuong]), 0)
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @productId AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (15ms) [Parameters=[@Cart_Keys1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @Cart_Keys1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (7ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[SoLuongTon]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @productId AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT COALESCE(SUM([c].[SoLuong]), 0)
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @productId AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (58ms) [Parameters=[@now='?' (DbType = DateTime2), @total='?' (Precision = 18) (Scale = 2) (DbType = Decimal)], CommandType='Text', CommandTimeout='30']
+      SELECT [k].[MaKm], [k].[DaSuDung], [k].[DonHangToiThieu], [k].[GiamToiDa], [k].[MaCode], [k].[NgayBatDau], [k].[NgayKetThuc], [k].[SoLuong], [k].[TenKm], [k].[TrangThai], [k].[TyLeGiam]
+      FROM [KhuyenMais] AS [k]
+      WHERE [k].[TrangThai] = CAST(1 AS bit) AND [k].[NgayBatDau] <= @now AND [k].[NgayKetThuc] >= @now AND [k].[DaSuDung] + (
+          SELECT COUNT(*)
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaKm] = [k].[MaKm] AND [d].[TrangThai] = N'ChoThanhToan') < [k].[SoLuong] AND [k].[DonHangToiThieu] <= @total
+      ORDER BY [k].[MaKm]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (14ms) [Parameters=[@ToLower='?' (Size = 150)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [n].[MaNd], [n].[Email], [n].[HoTen], [n].[MatKhauHash], [n].[MatKhauSalt], [n].[Sdt], [n].[TrangThai], [n].[VaiTro]
+      FROM [NguoiDungs] AS [n]
+      WHERE [n].[Email] = @ToLower
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (36ms) [Parameters=[@uid='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]
+              WHERE [n].[MaNd] = @uid AND [n].[TrangThai] = CAST(1 AS bit) AND [n].[VaiTro] = N'KhachHang') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (8ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan], [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai], [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [SanPhams] AS [s]
+      INNER JOIN [LoaiSanPhams] AS [l] ON [s].[MaLoai] = [l].[MaLoai]
+      INNER JOIN [ThuongHieus] AS [t] ON [s].[MaTh] = [t].[MaTh]
+      WHERE [s].[TrangThai] = CAST(1 AS bit)
+      ORDER BY [s].[TenSp]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai]
+      FROM [LoaiSanPhams] AS [l]
+      WHERE [l].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (7ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [ThuongHieus] AS [t]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (8ms) [Parameters=[@now='?' (DbType = DateTime2)], CommandType='Text', CommandTimeout='30']
+      SELECT [k].[MaKm], [k].[DaSuDung], [k].[DonHangToiThieu], [k].[GiamToiDa], [k].[MaCode], [k].[NgayBatDau], [k].[NgayKetThuc], [k].[SoLuong], [k].[TenKm], [k].[TrangThai], [k].[TyLeGiam]
+      FROM [KhuyenMais] AS [k]
+      WHERE [k].[TrangThai] = CAST(1 AS bit) AND [k].[NgayBatDau] <= @now AND [k].[NgayKetThuc] >= @now AND [k].[DaSuDung] < [k].[SoLuong]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@uid='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]
+              WHERE [n].[MaNd] = @uid AND [n].[TrangThai] = CAST(1 AS bit) AND [n].[VaiTro] = N'KhachHang') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (14ms) [Parameters=[@userId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [k].[MaKh], [k].[DiaChi], [k].[Email], [k].[GhiChu], [k].[HoTen], [k].[MaNd], [k].[Sdt]
+      FROM [KhachHangs] AS [k]
+      WHERE [k].[MaNd] = @userId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@Cart_Keys1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @Cart_Keys1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[SoLuongTon]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @productId AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT COALESCE(SUM([c].[SoLuong]), 0)
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @productId AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@now='?' (DbType = DateTime2), @total='?' (Precision = 18) (Scale = 2) (DbType = Decimal)], CommandType='Text', CommandTimeout='30']
+      SELECT [k].[MaKm], [k].[DaSuDung], [k].[DonHangToiThieu], [k].[GiamToiDa], [k].[MaCode], [k].[NgayBatDau], [k].[NgayKetThuc], [k].[SoLuong], [k].[TenKm], [k].[TrangThai], [k].[TyLeGiam]
+      FROM [KhuyenMais] AS [k]
+      WHERE [k].[TrangThai] = CAST(1 AS bit) AND [k].[NgayBatDau] <= @now AND [k].[NgayKetThuc] >= @now AND [k].[DaSuDung] + (
+          SELECT COUNT(*)
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaKm] = [k].[MaKm] AND [d].[TrangThai] = N'ChoThanhToan') < [k].[SoLuong] AND [k].[DonHangToiThieu] <= @total
+      ORDER BY [k].[MaKm]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@uid='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]
+              WHERE [n].[MaNd] = @uid AND [n].[TrangThai] = CAST(1 AS bit) AND [n].[VaiTro] = N'KhachHang') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (30ms) [Parameters=[@p='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [n].[MaNd], [n].[Email], [n].[HoTen], [n].[MatKhauHash], [n].[MatKhauSalt], [n].[Sdt], [n].[TrangThai], [n].[VaiTro]
+      FROM [NguoiDungs] AS [n]
+      WHERE [n].[MaNd] = @p
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (40ms) [Parameters=[@ids1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @ids1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (14ms) [Parameters=[@ids1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [c].[MaSp] AS [Id], COALESCE(SUM([c].[SoLuong]), 0) AS [Quantity]
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @ids1 AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+      GROUP BY [c].[MaSp]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@_8__locals1_userId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [k].[MaKh], [k].[DiaChi], [k].[Email], [k].[GhiChu], [k].[HoTen], [k].[MaNd], [k].[Sdt]
+      FROM [KhachHangs] AS [k]
+      WHERE [k].[MaNd] = @_8__locals1_userId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@now='?' (DbType = DateTime2), @total='?' (Precision = 18) (Scale = 2) (DbType = Decimal)], CommandType='Text', CommandTimeout='30']
+      SELECT [k].[MaKm], [k].[DaSuDung], [k].[DonHangToiThieu], [k].[GiamToiDa], [k].[MaCode], [k].[NgayBatDau], [k].[NgayKetThuc], [k].[SoLuong], [k].[TenKm], [k].[TrangThai], [k].[TyLeGiam]
+      FROM [KhuyenMais] AS [k]
+      WHERE [k].[TrangThai] = CAST(1 AS bit) AND [k].[NgayBatDau] <= @now AND [k].[NgayKetThuc] >= @now AND [k].[DaSuDung] + (
+          SELECT COUNT(*)
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaKm] = [k].[MaKm] AND [d].[TrangThai] = N'ChoThanhToan') < [k].[SoLuong] AND [k].[DonHangToiThieu] <= @total
+      ORDER BY [k].[MaKm]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (17ms) [Parameters=[@p0='?' (Size = 4000), @p1='?' (Size = 4000), @p2='?' (DbType = Int32), @p3='?' (DbType = Int32), @p4='?' (DbType = Int32), @p5='?' (DbType = DateTime2), @p6='?' (Size = 4000), @p7='?' (Precision = 18) (Scale = 2) (DbType = Decimal), @p8='?' (Precision = 18) (Scale = 2) (DbType = Decimal), @p9='?' (Precision = 18) (Scale = 2) (DbType = Decimal), @p10='?' (Size = 4000)], CommandType='Text', CommandTimeout='30']
+      SET IMPLICIT_TRANSACTIONS OFF;
+      SET NOCOUNT ON;
+      INSERT INTO [DonHangs] ([DiaChiGiaoHang], [GhiChu], [MaKh], [MaKm], [MaNd], [NgayDat], [PhuongThucThanhToan], [TienGiamGia], [TongTien], [TongTienHang], [TrangThai])
+      OUTPUT INSERTED.[MaDh]
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10);
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (7ms) [Parameters=[@p11='?' (Precision = 18) (Scale = 2) (DbType = Decimal), @p12='?' (Precision = 18) (Scale = 2) (DbType = Decimal), @p13='?' (DbType = Int32), @p14='?' (DbType = Int32), @p15='?' (DbType = Int32), @p16='?' (Precision = 18) (Scale = 2) (DbType = Decimal)], CommandType='Text', CommandTimeout='30']
+      SET IMPLICIT_TRANSACTIONS OFF;
+      SET NOCOUNT ON;
+      INSERT INTO [ChiTietDonHangs] ([DonGia], [GiaVon], [MaDh], [MaSp], [SoLuong], [ThanhTien])
+      OUTPUT INSERTED.[MaCTDH]
+      VALUES (@p11, @p12, @p13, @p14, @p15, @p16);
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@uid='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]
+              WHERE [n].[MaNd] = @uid AND [n].[TrangThai] = CAST(1 AS bit) AND [n].[VaiTro] = N'KhachHang') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (41ms) [Parameters=[@id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [d].[MaDh], [d].[DiaChiGiaoHang], [d].[GhiChu], [d].[MaKh], [d].[MaKm], [d].[MaNd], [d].[NgayDat], [d].[PhuongThucThanhToan], [d].[TienGiamGia], [d].[TongTien], [d].[TongTienHang], [d].[TrangThai], [s0].[MaCTDH], [s0].[DonGia], [s0].[GiaVon], [s0].[MaDh], [s0].[MaSp], [s0].[SoLuong], [s0].[ThanhTien], [s0].[MaSp0], [s0].[DonViTinh], [s0].[GiaBan], [s0].[GiaVon0], [s0].[HinhAnh], [s0].[MaLoai], [s0].[MaTh], [s0].[MoTa], [s0].[NguongCanhBao], [s0].[SoLuongTon], [s0].[TenSp], [s0].[ThongSoKyThuat], [s0].[TrangThai], [s0].[TyLeLoiNhuan]
+      FROM [DonHangs] AS [d]
+      LEFT JOIN (
+          SELECT [c].[MaCTDH], [c].[DonGia], [c].[GiaVon], [c].[MaDh], [c].[MaSp], [c].[SoLuong], [c].[ThanhTien], [s].[MaSp] AS [MaSp0], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon] AS [GiaVon0], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+          FROM [ChiTietDonHangs] AS [c]
+          INNER JOIN [SanPhams] AS [s] ON [c].[MaSp] = [s].[MaSp]
+      ) AS [s0] ON [d].[MaDh] = [s0].[MaDh]
+      WHERE [d].[MaNd] = @id
+      ORDER BY [d].[NgayDat] DESC, [d].[MaDh], [s0].[MaCTDH]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@uid='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [NguoiDungs] AS [n]
+              WHERE [n].[MaNd] = @uid AND [n].[TrangThai] = CAST(1 AS bit) AND [n].[VaiTro] = N'KhachHang') THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan], [l].[MaLoai], [l].[MoTa], [l].[TenLoai], [l].[TrangThai], [t].[MaTh], [t].[QuocGia], [t].[TenTh]
+      FROM [SanPhams] AS [s]
+      INNER JOIN [LoaiSanPhams] AS [l] ON [s].[MaLoai] = [l].[MaLoai]
+      INNER JOIN [ThuongHieus] AS [t] ON [s].[MaTh] = [t].[MaTh]
+      WHERE [s].[MaSp] = @id AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [s].[SoLuongTon]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[MaSp] = @productId AND [s].[TrangThai] = CAST(1 AS bit)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (22ms) [Parameters=[@productId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT COALESCE(SUM([c].[SoLuong]), 0)
+      FROM [ChiTietDonHangs] AS [c]
+      WHERE [c].[MaSp] = @productId AND EXISTS (
+          SELECT 1
+          FROM [DonHangs] AS [d]
+          WHERE [d].[MaDh] = [c].[MaDh] AND [d].[TrangThai] = N'ChoThanhToan')
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@p='?' (DbType = Int32), @p_MaLoai='?' (DbType = Int32), @id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(@p) [s].[MaSp], [s].[DonViTinh], [s].[GiaBan], [s].[GiaVon], [s].[HinhAnh], [s].[MaLoai], [s].[MaTh], [s].[MoTa], [s].[NguongCanhBao], [s].[SoLuongTon], [s].[TenSp], [s].[ThongSoKyThuat], [s].[TrangThai], [s].[TyLeLoiNhuan]
+      FROM [SanPhams] AS [s]
+      WHERE [s].[TrangThai] = CAST(1 AS bit) AND [s].[MaLoai] = @p_MaLoai AND [s].[MaSp] <> @id

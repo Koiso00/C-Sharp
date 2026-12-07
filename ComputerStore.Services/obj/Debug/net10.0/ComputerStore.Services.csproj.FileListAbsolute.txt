@@ -42,3 +42,6 @@ D:\IT\C#\C-Sharp\ComputerStore.Services\obj\Debug\net10.0\ComputerStore.Services
 D:\IT\C#\C-Sharp\ComputerStore.Services\obj\Debug\net10.0\refint\ComputerStore.Services.dll
 D:\IT\C#\C-Sharp\ComputerStore.Services\obj\Debug\net10.0\ComputerStore.Services.pdb
 D:\IT\C#\C-Sharp\ComputerStore.Services\obj\Debug\net10.0\ref\ComputerStore.Services.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Services.deps.json
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Services.dll
+D:\IT\C#\C-Sharp\_verification_output\ComputerStore.Services.pdb
