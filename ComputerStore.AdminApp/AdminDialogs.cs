@@ -97,17 +97,12 @@ namespace ComputerStore.AdminApp
                 AutoSize = true
             };
 
-            var lblDelivery = new Label
-            {
-                Text = $"Người nhận: {order.TenNguoiNhan ?? "-"} | SĐT: {order.SdtNguoiNhan ?? "-"} | Địa chỉ: {order.DiaChiGiaoHang ?? "-"}",
-                Font = new Font("Segoe UI", 9), Location = new Point(15, 124), AutoSize = false, Size = new Size(710, 23)
-            };
             var lblNotes = new Label
             {
                 Text = $"Ghi chú: {order.GhiChu ?? "Không có"}",
-                Font = new Font("Segoe UI", 9), Location = new Point(15, 150), AutoSize = false, Size = new Size(710, 30)
+                Font = new Font("Segoe UI", 9), Location = new Point(15, 124), AutoSize = false, Size = new Size(710, 45)
             };
-            pnlInfo.Controls.AddRange(new Control[] { lblHeader, lblMeta1, lblMeta2, lblMoney, lblDelivery, lblNotes });
+            pnlInfo.Controls.AddRange(new Control[] { lblHeader, lblMeta1, lblMeta2, lblMoney, lblNotes });
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
 
@@ -215,7 +210,7 @@ namespace ComputerStore.AdminApp
                 y += 24;
                 e.Graphics.DrawString($"Ngày lập: {order.NgayDat:dd/MM/yyyy HH:mm:ss}", regularFont, Brushes.Black, left, y);
                 y += 22;
-                e.Graphics.DrawString($"Người xử lý: {order.AdminXuLy?.HoTen ?? "-"}", regularFont, Brushes.Black, left, y);
+                e.Graphics.DrawString($"Người đặt / Xử lý: {order.NguoiDung?.HoTen ?? "-"}", regularFont, Brushes.Black, left, y);
                 y += 22;
                 e.Graphics.DrawString($"Khách hàng: {(order.KhachHang != null ? $"{order.KhachHang.HoTen} - {order.KhachHang.Sdt}" : "Khách lẻ")}", regularFont, Brushes.Black, left, y);
                 y += 28;

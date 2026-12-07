@@ -10,7 +10,7 @@ namespace ComputerStore.Data
             // Tự động tạo Database nếu chưa tồn tại
             var createdDatabase = context.Database.EnsureCreated();
 
-            // 1. Seed NguoiDung (Admin & NhanVien)
+            // 1. Seed NguoiDung (Admin)
             if (!context.NguoiDungs.Any())
             {
                 var adminSalt = PasswordHelper.GenerateSalt();
@@ -139,8 +139,8 @@ namespace ComputerStore.Data
                 context.SaveChanges();
             }
 
-            // Chỉ tạo tài khoản khách mẫu khi khởi tạo CSDL mới; không thay đổi tài khoản trong CSDL đã tồn tại.
-            if (createdDatabase)
+            // Tạo tài khoản khách mẫu nếu chưa có tài khoản KhachHang nào trong CSDL
+            if (!context.NguoiDungs.Any(u => u.VaiTro == "KhachHang") && !context.KhachHangs.Any(k => k.Sdt == "0907777888"))
             {
                 var sampleCustomer = new NguoiDung
                 {

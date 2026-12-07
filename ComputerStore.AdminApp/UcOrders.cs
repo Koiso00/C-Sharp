@@ -12,7 +12,6 @@ namespace ComputerStore.AdminApp
         private DateTimePicker dtpFrom = null!;
         private DateTimePicker dtpTo = null!;
         private ComboBox cbStatus = null!;
-        private ComboBox cbStaff = null!;
         private DataGridView dgvOrders = null!;
         private bool _isLoading = false;
 
@@ -63,14 +62,6 @@ namespace ComputerStore.AdminApp
             cbStatus.ValueMember = "Value";
             cbStatus.SelectedIndex = 0;
 
-            var lblStaff = new Label { Text = "Khách hàng:", Location = new Point(570, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            cbStaff = new ComboBox
-            {
-                Location = new Point(645, 10),
-                Size = new Size(180, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
             var btnFilter = new Button
             {
                 Text = "Lọc",
@@ -101,7 +92,6 @@ namespace ComputerStore.AdminApp
                 dtpFrom.Value = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
                 dtpTo.Value = DateTime.Now;
                 cbStatus.SelectedIndex = 0;
-                if (cbStaff.Items.Count > 0) cbStaff.SelectedIndex = 0;
                 _isLoading = false;
                 await LoadDataAsync();
             };
@@ -152,7 +142,7 @@ namespace ComputerStore.AdminApp
 
             pnlTop.Controls.AddRange(new Control[]
             {
-                lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus, lblStaff, cbStaff,
+                lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus,
                 btnFilter, btnReset, btnDetail, btnPrint, btnCancel, btnApprove, btnPending
             });
 
@@ -173,29 +163,7 @@ namespace ComputerStore.AdminApp
             this.Controls.Add(dgvOrders);
             this.Controls.Add(pnlTop);
 
-            this.Load += async (s, e) =>
-            {
-                _isLoading = true;
-                await LoadStaffFilterAsync();
-                _isLoading = false;
-                await LoadDataAsync();
-            };
-        }
-
-        private async Task LoadStaffFilterAsync()
-        {
-            using var context = new ComputerStoreContext();
-            var staffList = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(context.NguoiDungs.Where(u => u.VaiTro == "KhachHang"));
-
-            cbStaff.Items.Clear();
-            cbStaff.Items.Add(new { Id = 0, Name = "-- Tất cả khách hàng --" });
-            foreach (var u in staffList)
-            {
-                cbStaff.Items.Add(new { Id = u.MaNd, Name = u.HoTen });
-            }
-            cbStaff.DisplayMember = "Name";
-            cbStaff.ValueMember = "Id";
-            cbStaff.SelectedIndex = 0;
+            this.Load += async (s, e) => await LoadDataAsync();
         }
 
         public async Task LoadDataAsync()
@@ -219,16 +187,9 @@ namespace ComputerStore.AdminApp
                     if (!string.IsNullOrEmpty(st.Value)) status = st.Value;
                 }
 
-                int? staffId = null;
-                if (cbStaff.SelectedItem != null)
-                {
-                    dynamic stf = cbStaff.SelectedItem;
-                    if (stf.Id > 0) staffId = stf.Id;
-                }
-
                 using var context = new ComputerStoreContext();
                 var orderService = new OrderService(context, new VoucherService(context));
-                var orders = await orderService.GetOrdersAsync(staffId, status, from, to, _currentAdminId, "Admin");
+                var orders = await orderService.GetOrdersAsync(null, status, from, to, _currentAdminId, "Admin");
 
                 dgvOrders.DataSource = orders.Select(o => new
                 {
@@ -236,9 +197,7 @@ namespace ComputerStore.AdminApp
                     Mã_Đơn = "#DH" + o.MaDh.ToString("D5"),
                     Thời_Gian = o.NgayDat.ToString("dd/MM/yyyy HH:mm"),
                     Khách_Hàng = o.KhachHang?.HoTen ?? "Khách lẻ",
-                    Người_Nhận = o.TenNguoiNhan,
-                    Điện_Thoại = o.SdtNguoiNhan,
-                    Địa_Chỉ = o.DiaChiGiaoHang,
+                    Người_Đặt = o.NguoiDung?.HoTen ?? "-",
                     Tiền_Hàng = o.TongTienHang.ToString("N0") + " đ",
                     Giảm_Giá = o.TienGiamGia.ToString("N0") + " đ",
                     Tổng_Tiền = o.TongTien.ToString("N0") + " đ",

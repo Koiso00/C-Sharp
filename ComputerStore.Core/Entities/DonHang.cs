@@ -10,11 +10,6 @@ namespace ComputerStore.Core.Entities
         public string TrangThai { get; set; } = "ChoThanhToan"; // ChoThanhToan | HoanTat | DaHuy
         public string PhuongThucThanhToan { get; set; } = "TienMat"; // TienMat | ChuyenKhoan | The
         public string? GhiChu { get; set; }
-        public string? TenNguoiNhan { get; set; }
-        public string? SdtNguoiNhan { get; set; }
-        public string? DiaChiGiaoHang { get; set; }
-        public int? MaAdminXuLy { get; set; }
-        public virtual NguoiDung? AdminXuLy { get; set; }
 
         // Foreign keys
         public int? MaKh { get; set; } // Nullable nếu là "Khách lẻ"

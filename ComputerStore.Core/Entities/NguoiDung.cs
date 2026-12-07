@@ -8,7 +8,7 @@ namespace ComputerStore.Core.Entities
         public string Sdt { get; set; } = string.Empty;
         public string MatKhauHash { get; set; } = string.Empty;
         public string MatKhauSalt { get; set; } = string.Empty;
-        public string VaiTro { get; set; } = "NhanVien"; // Admin | NhanVien
+        public string VaiTro { get; set; } = "KhachHang"; // Admin | KhachHang
         public bool TrangThai { get; set; } = true; // true: HoatDong, false: BiKhoa
 
         // Navigation properties

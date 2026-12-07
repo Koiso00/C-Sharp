@@ -86,7 +86,6 @@ namespace ComputerStore.AdminApp
             var btnNavProduct = CreateNavButton("Quản lý Sản Phẩm");
             var btnNavOrder = CreateNavButton("Quản lý Đơn Hàng");
             var btnNavInventory = CreateNavButton("Kho & Nhập Hàng");
-            var btnNavEmployee = CreateNavButton("Quản lý Nhân Sự");
             var btnNavCustomer = CreateNavButton("Quản lý Khách Hàng");
             var btnNavVoucher = CreateNavButton("Mã Giảm Giá");
             var btnNavReport = CreateNavButton("Báo Cáo & Đối Soát");
@@ -95,7 +94,6 @@ namespace ComputerStore.AdminApp
             btnNavProduct.Click += (s, e) => ShowScreen("QUẢN LÝ DANH MỤC MÁY TÍNH", new UcProducts(), btnNavProduct);
             btnNavOrder.Click += (s, e) => ShowScreen("QUẢN LÝ & TRA CỨU ĐƠN HÀNG", new UcOrders(_currentUser.MaNd), btnNavOrder);
             btnNavInventory.Click += (s, e) => ShowScreen("QUẢN LÝ KHO & PHIẾU NHẬP", new UcInventory(_currentUser.MaNd), btnNavInventory);
-            btnNavEmployee.Click += (s, e) => ShowScreen("QUẢN LÝ NHÂN VIÊN & TÀI KHOẢN", new UcEmployees(_currentUser.MaNd), btnNavEmployee);
             btnNavCustomer.Click += (s, e) => ShowScreen("QUẢN LÝ KHÁCH HÀNG & LỊCH SỬ MUA", new UcCustomers(), btnNavCustomer);
             btnNavVoucher.Click += (s, e) => ShowScreen("QUẢN LÝ MÃ GIẢM GIÁ & KHUYẾN MÃI", new UcVouchers(), btnNavVoucher);
             btnNavReport.Click += (s, e) => ShowScreen("BÁO CÁO THỐNG KÊ & ĐỐI SOÁT", new UcReports(), btnNavReport);
@@ -106,7 +104,7 @@ namespace ComputerStore.AdminApp
             pnlButtons.Controls.AddRange(new Control[]
             {
                 btnNavProfile, btnNavReport, btnNavVoucher, btnNavCustomer,
-                btnNavEmployee, btnNavInventory, btnNavOrder, btnNavProduct
+                btnNavInventory, btnNavOrder, btnNavProduct
             });
 
             pnlSidebar.Controls.Add(pnlButtons);

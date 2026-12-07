@@ -246,3 +246,8 @@
 - Đã chạy bản Web build mới tại `http://localhost:5110`, kiểm tra HTTP 200; phiên cũ tại cổng 5107 được giữ nguyên.
 - Đã khởi chạy WinForms với cấu hình `ComputerStoreLocalPreview`, cùng CSDL với Web mới. Chưa tự đăng nhập hoặc xác nhận toàn bộ luồng giao diện.
 - Chưa thay đổi quyết định về hai CSDL `ComputerStoreDb` và `ComputerStoreLocalPreview`; dữ liệu hiện có được giữ nguyên.
+
+## Dừng chạy local
+
+- Đã dừng hai phiên Web do trợ lý khởi chạy tại cổng 5107 và 5110; cả hai cổng không còn phản hồi khi kiểm tra.
+- Đã dừng tiến trình WinForms preview 13680. Tiến trình WinForms cũ 24460 vẫn xuất hiện trong danh sách sau yêu cầu đóng; chưa xác nhận dừng được tiến trình này. Không thay đổi CSDL.

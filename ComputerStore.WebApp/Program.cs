@@ -8,20 +8,17 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Cấu hình DbContext dùng chung SQL Server
 builder.Services.AddDbContext<ComputerStoreContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection") 
-        ?? "Server=.\\SQLEXPRESS;Database=ComputerStoreOnlineDb;Trusted_Connection=True;TrustServerCertificate=True;"));
+        ?? "Server=.\\SQLEXPRESS;Database=ComputerStoreDb;Trusted_Connection=True;TrustServerCertificate=True;"));
 
-// 2. Đăng ký các Business Services vào DI Container
+// 2. Đăng ký các Business Services vào DI Container (phục vụ Khách hàng Web)
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ProductService>();
-builder.Services.AddScoped<CustomerService>();
-builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<VoucherService>();
 builder.Services.AddScoped<OrderService>();
-builder.Services.AddScoped<ReportService>();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
 
-// 3. Cấu hình Cookie Authentication cho phân hệ Web Nhân viên
+// 3. Cấu hình Cookie Authentication cho phân hệ Web Khách hàng
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -51,12 +48,8 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Shop/Detail");
     options.Conventions.AllowAnonymousToPage("/Shop/Cart");
     options.Conventions.AuthorizePage("/Shop/MyOrders", "Customer");
-    options.Conventions.AuthorizeFolder("/Pos", "LegacyStaff");
-    options.Conventions.AuthorizeFolder("/Customers", "LegacyStaff");
-    options.Conventions.AuthorizeFolder("/Inventory", "LegacyStaff");
-    options.Conventions.AuthorizePage("/Orders/Index", "LegacyStaff");
 });
-builder.Services.AddAuthorization(options => { options.AddPolicy("Customer", policy => policy.RequireRole("KhachHang")); options.AddPolicy("LegacyStaff", policy => policy.RequireRole("NhanVien")); });
+builder.Services.AddAuthorization(options => { options.AddPolicy("Customer", policy => policy.RequireRole("KhachHang")); });
 
 var app = builder.Build();
 

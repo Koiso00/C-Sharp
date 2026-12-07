@@ -143,5 +143,34 @@ namespace ComputerStore.Services
 
         public async Task<string?> GetCustomerAddressAsync(int userId) =>
             await _context.KhachHangs.Where(k => k.MaNd == userId).Select(k => k.DiaChi).FirstOrDefaultAsync();
+
+        public async Task<KhachHang?> GetOrEnsureCustomerProfileAsync(int userId)
+        {
+            var user = await _context.NguoiDungs.FindAsync(userId);
+            if (user == null || !user.TrangThai || user.VaiTro != "KhachHang")
+                return null;
+
+            var customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.MaNd == userId);
+            if (customer != null) return customer;
+
+            customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.Sdt == user.Sdt);
+            if (customer != null)
+            {
+                customer.MaNd = user.MaNd;
+                await _context.SaveChangesAsync();
+                return customer;
+            }
+
+            customer = new KhachHang
+            {
+                MaNd = user.MaNd,
+                HoTen = user.HoTen,
+                Sdt = user.Sdt,
+                Email = user.Email
+            };
+            _context.KhachHangs.Add(customer);
+            await _context.SaveChangesAsync();
+            return customer;
+        }
     }
 }

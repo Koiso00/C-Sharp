@@ -45,10 +45,12 @@ namespace ComputerStore.WebApp.Pages
                 return Page();
             }
 
-            // Chỉ cho phép tài khoản Nhân viên đăng nhập vào phân hệ Web POS
+            // Chỉ cho phép tài khoản Khách hàng đăng nhập trên Website
             if (user.VaiTro != "KhachHang")
             {
-                ErrorMessage = "Website chỉ dành cho tài khoản khách hàng. Quản trị viên sử dụng ứng dụng Desktop.";
+                ErrorMessage = user.VaiTro == "Admin"
+                    ? "Tài khoản Quản trị (Admin) vui lòng đăng nhập trên ứng dụng Desktop WinForms (ComputerStore.AdminApp)."
+                    : "Trang Web chỉ dành cho Khách hàng mua sắm trực tuyến.";
                 return Page();
             }
 

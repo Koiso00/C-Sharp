@@ -34,7 +34,7 @@ namespace ComputerStore.Data
                 // Cho phép cả Desktop và các context tạo trực tiếp dùng cùng cấu hình khi chạy thử.
                 var connectionString = Environment.GetEnvironmentVariable("COMPUTERSTORE_CONNECTION_STRING");
                 optionsBuilder.UseSqlServer(string.IsNullOrWhiteSpace(connectionString)
-                    ? "Server=.\\SQLEXPRESS;Database=ComputerStoreOnlineDb;Trusted_Connection=True;TrustServerCertificate=True;"
+                    ? "Server=.\\SQLEXPRESS;Database=ComputerStoreDb;Trusted_Connection=True;TrustServerCertificate=True;"
                     : connectionString);
             }
         }
@@ -53,7 +53,7 @@ namespace ComputerStore.Data
                 entity.Property(e => e.Sdt).HasMaxLength(20).IsRequired();
                 entity.Property(e => e.MatKhauHash).HasMaxLength(256).IsRequired();
                 entity.Property(e => e.MatKhauSalt).HasMaxLength(256).IsRequired();
-                entity.Property(e => e.VaiTro).HasMaxLength(50).IsRequired().HasDefaultValue("NhanVien");
+                entity.Property(e => e.VaiTro).HasMaxLength(50).IsRequired().HasDefaultValue("KhachHang");
                 entity.Property(e => e.TrangThai).HasDefaultValue(true);
             });
 
@@ -62,7 +62,7 @@ namespace ComputerStore.Data
             {
                 entity.HasKey(e => e.MaKh);
                 entity.HasIndex(e => e.MaNd).IsUnique().HasFilter("[MaNd] IS NOT NULL");
-                entity.HasOne(e => e.TaiKhoan).WithMany().HasForeignKey(e => e.MaNd).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.TaiKhoan).WithMany().HasForeignKey(e => e.MaNd).OnDelete(DeleteBehavior.SetNull);
                 entity.Property(e => e.HoTen).HasMaxLength(150).IsRequired();
                 entity.Property(e => e.Sdt).HasMaxLength(20).IsRequired();
                 entity.HasIndex(e => e.Sdt).IsUnique();
@@ -174,7 +174,6 @@ namespace ComputerStore.Data
             modelBuilder.Entity<DonHang>(entity =>
             {
                 entity.HasKey(e => e.MaDh);
-                entity.HasOne(e => e.AdminXuLy).WithMany().HasForeignKey(e => e.MaAdminXuLy).OnDelete(DeleteBehavior.Restrict);
                 entity.Property(e => e.TongTienHang).HasPrecision(18, 2).HasDefaultValue(0);
                 entity.Property(e => e.TienGiamGia).HasPrecision(18, 2).HasDefaultValue(0);
                 entity.Property(e => e.TongTien).HasPrecision(18, 2).HasDefaultValue(0);

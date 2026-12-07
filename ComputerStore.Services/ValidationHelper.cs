@@ -37,7 +37,7 @@ namespace ComputerStore.Services
 
         public static bool IsValidRole(string? role)
         {
-            return role == "Admin" || role == "NhanVien";
+            return role == "Admin" || role == "KhachHang";
         }
 
         public static bool IsValidPaymentMethod(string? method)

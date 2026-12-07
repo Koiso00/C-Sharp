@@ -1,6 +1,6 @@
 @using ComputerStore.WebApp.Helpers
 @{
-    var cartCount = CartSessionHelper.Read(Context.Session).Values.Sum();
+    var cartCount = CartSessionHelper.GetCart(Context.Session).Values.Sum();
 }
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>@(ViewData["Title"] ?? "Cửa hàng máy tính") | Computer Store SGU</title><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />@await RenderSectionAsync("Styles", required: false)</head>

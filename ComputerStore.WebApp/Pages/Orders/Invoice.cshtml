@@ -50,11 +50,11 @@
         </div>
 
         <div class="mb-3 small">
-            <div><strong>Người xử lý:</strong> @(order.AdminXuLy?.HoTen ?? "—")</div>
+            <div><strong>Người đặt / Xử lý:</strong> @(order.NguoiDung?.HoTen ?? "—")</div>
             <div><strong>Khách hàng:</strong> @(order.KhachHang?.HoTen ?? "Khách lẻ")</div>
             @if (order.KhachHang != null)
             {
-                <div><strong>SĐT:</strong> @(order.SdtNguoiNhan ?? order.KhachHang.Sdt)</div>
+                <div><strong>SĐT:</strong> @order.KhachHang.Sdt</div>
             }
         </div>
 

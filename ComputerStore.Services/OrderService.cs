@@ -23,26 +23,29 @@ namespace ComputerStore.Services
                 : null;
         }
 
-        public async Task<(bool Success, string Message, DonHang? Order)> CreateCustomerOrderAsync(int userId, List<(int ProductId, int Quantity)> items, string method, string name, string phone, string address, string? notes = null)
+        public async Task<(bool Success, string Message, DonHang? Order)> CreateCustomerOrderAsync(int userId, int customerId, List<(int ProductId, int Quantity)> items, string method, string address, string? notes = null)
         {
             var user = await _context.NguoiDungs.FindAsync(userId);
-            var customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.MaNd == userId);
+            var customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.MaKh == customerId && k.MaNd == userId);
             if (user == null || !user.TrangThai || user.VaiTro != "KhachHang" || customer == null)
                 return (false, "Tài khoản khách hàng không hợp lệ.", null);
-            if ((method != "COD" && method != "ChuyenKhoan") || string.IsNullOrWhiteSpace(name) || !ValidationHelper.IsValidPhone(phone) || string.IsNullOrWhiteSpace(address))
+            if ((method != "COD" && method != "TienMat" && method != "ChuyenKhoan") || string.IsNullOrWhiteSpace(address))
                 return (false, "Thông tin giao hàng hoặc phương thức thanh toán không hợp lệ.", null);
             if (notes?.Trim().Length > 1000) return (false, "Ghi chú không được quá 1000 ký tự.", null);
-            return await CreateOrderAsync(userId, customer.MaKh, items, method, notes: notes, recipientName: name.Trim(), recipientPhone: ValidationHelper.NormalizePhone(phone), deliveryAddress: address.Trim());
+
+            string paymentMethod = method == "COD" ? "TienMat" : method;
+            string deliveryNote = $"[Đơn đặt Online] Giao đến: {address.Trim()} ({(method == "ChuyenKhoan" ? "Chuyển khoản" : "COD")})";
+            string fullNotes = string.IsNullOrWhiteSpace(notes) ? deliveryNote : $"{deliveryNote} | {notes.Trim()}";
+            return await CreateOrderAsync(userId, customer.MaKh, items, paymentMethod, notes: fullNotes);
         }
 
-        // UC03.01 - Lập đơn hàng tại quầy (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
+        // UC03.01 - Lập đơn hàng (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
         public async Task<(bool Success, string Message, DonHang? Order)> CreateOrderAsync(
             int staffId,
             int? customerId,
             List<(int ProductId, int Quantity)> items,
             string paymentMethod = "TienMat",
-            string? notes = null,
-            string? recipientName = null, string? recipientPhone = null, string? deliveryAddress = null)
+            string? notes = null)
         {
             if (items == null || !items.Any())
             {
@@ -111,7 +114,6 @@ namespace ComputerStore.Services
                     NgayDat = DateTime.Now,
                     TrangThai = "ChoThanhToan",
                     PhuongThucThanhToan = paymentMethod,
-                    TenNguoiNhan = recipientName, SdtNguoiNhan = recipientPhone, DiaChiGiaoHang = deliveryAddress,
                     GhiChu = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
                 };
 
@@ -259,7 +261,6 @@ namespace ComputerStore.Services
 
                 // Chuyển trạng thái đơn hàng sang Hoàn tất
                 order.CapNhatTrangThai("HoanTat");
-                order.MaAdminXuLy = adminId;
                 order.PhuongThucThanhToan = paymentMethod;
 
                 // Ghi nhận bản ghi thanh toán
@@ -367,12 +368,16 @@ namespace ComputerStore.Services
             return await query.OrderByDescending(d => d.NgayDat).ToListAsync();
         }
 
+        public async Task<List<DonHang>> GetCustomerOrdersByProfileAsync(int userId)
+        {
+            return await GetOrdersAsync(currentUserId: userId, currentUserRole: "KhachHang");
+        }
+
         public async Task<DonHang?> GetOrderByIdAsync(int orderId, int? currentUserId = null, string? currentUserRole = null)
         {
             var order = await _context.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.NguoiDung)
-                .Include(d => d.AdminXuLy)
                 .Include(d => d.KhuyenMai)
                 .Include(d => d.ChiTietDonHangs)
                     .ThenInclude(ct => ct.SanPham)

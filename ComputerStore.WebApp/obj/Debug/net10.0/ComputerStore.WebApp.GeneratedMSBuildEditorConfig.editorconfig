@@ -27,20 +27,12 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcQWNjb3VudFxQcm9maWxlLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Customers/Index.cshtml]
-build_metadata.AdditionalFiles.TargetPath = UGFnZXNcQ3VzdG9tZXJzXEluZGV4LmNzaHRtbA==
-build_metadata.AdditionalFiles.CssScope = 
-
 [D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Error.cshtml]
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcRXJyb3IuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcSW5kZXguY3NodG1s
-build_metadata.AdditionalFiles.CssScope = 
-
-[D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Inventory/Index.cshtml]
-build_metadata.AdditionalFiles.TargetPath = UGFnZXNcSW52ZW50b3J5XEluZGV4LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Login.cshtml]
@@ -51,16 +43,8 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcTG9nb3V0LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Orders/Index.cshtml]
-build_metadata.AdditionalFiles.TargetPath = UGFnZXNcT3JkZXJzXEluZGV4LmNzaHRtbA==
-build_metadata.AdditionalFiles.CssScope = 
-
 [D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Orders/Invoice.cshtml]
 build_metadata.AdditionalFiles.TargetPath = UGFnZXNcT3JkZXJzXEludm9pY2UuY3NodG1s
-build_metadata.AdditionalFiles.CssScope = 
-
-[D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Pos/Index.cshtml]
-build_metadata.AdditionalFiles.TargetPath = UGFnZXNcUG9zXEluZGV4LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/IT/C\#/C-Sharp/ComputerStore.WebApp/Pages/Privacy.cshtml]

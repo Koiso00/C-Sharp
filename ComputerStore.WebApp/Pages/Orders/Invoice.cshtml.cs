@@ -19,7 +19,7 @@ namespace ComputerStore.WebApp.Pages.Orders
 
         public async Task<IActionResult> OnGetAsync(int id)
         {
-            string role = User.FindFirstValue(ClaimTypes.Role) ?? "NhanVien";
+            string role = User.FindFirstValue(ClaimTypes.Role) ?? "KhachHang";
             int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int uid);
 
             Order = await _orderService.GetOrderByIdAsync(id, uid, role);
