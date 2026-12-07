@@ -52,19 +52,20 @@ namespace ComputerStore.Services
             return await _context.NguoiDungs.FindAsync(userId);
         }
 
-        public async Task<(bool Success, string Message)> RegisterCustomerAsync(string name, string email, string phone, string password, string address)
+        public async Task<(bool Success, string Message)> RegisterCustomerAsync(string name, string email, string phone, string password, string? address = null)
         {
             email = (email ?? "").Trim().ToLowerInvariant();
             phone = ValidationHelper.NormalizePhone(phone);
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address) || !ValidationHelper.IsValidEmail(email) || !ValidationHelper.IsValidPhone(phone) || string.IsNullOrWhiteSpace(password) || password.Length < ValidationHelper.MinPasswordLength)
-                return (false, "Vui lòng kiểm tra họ tên, địa chỉ, email, số điện thoại và mật khẩu (ít nhất 5 ký tự).");
+            string? trimmedAddress = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+            if (string.IsNullOrWhiteSpace(name) || (trimmedAddress != null && trimmedAddress.Length > 255) || !ValidationHelper.IsValidEmail(email) || !ValidationHelper.IsValidPhone(phone) || string.IsNullOrWhiteSpace(password) || password.Length < ValidationHelper.MinPasswordLength)
+                return (false, "Vui lòng kiểm tra họ tên, email, số điện thoại và mật khẩu (ít nhất 5 ký tự).");
             if (await _context.NguoiDungs.AnyAsync(u => u.Email == email || u.Sdt == phone) || await _context.KhachHangs.AnyAsync(k => k.Sdt == phone))
                 return (false, "Email hoặc số điện thoại đã được sử dụng.");
             var user = new NguoiDung { HoTen = name.Trim(), Email = email, Sdt = phone, VaiTro = "KhachHang", TrangThai = true };
             user.DoiMatKhau(password);
-            _context.KhachHangs.Add(new KhachHang { HoTen = user.HoTen, Email = email, Sdt = phone, DiaChi = address.Trim(), TaiKhoan = user });
+            _context.KhachHangs.Add(new KhachHang { HoTen = user.HoTen, Email = email, Sdt = phone, DiaChi = trimmedAddress, TaiKhoan = user });
             await _context.SaveChangesAsync();
-            return (true, "Đăng ký thành công. Vui lòng đăng nhập.");
+            return (true, "Đăng ký tài khoản khách hàng thành công.");
         }
 
         public async Task<(bool Success, string Message)> ChangePasswordAsync(int userId, string oldPassword, string newPassword)

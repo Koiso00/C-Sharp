@@ -28,8 +28,6 @@ namespace ComputerStore.AdminApp
         {
             "ThanhCong" => "Thành công",
             "ChoDoiSoat" => "Chờ đối soát",
-            "DaHuy" => "Đã hủy",
-            "DaDoiSoat" => "Đã đối soát",
             "ThatBai" => "Thất bại",
             _ => status
         };

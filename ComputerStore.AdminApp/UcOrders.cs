@@ -135,15 +135,23 @@ namespace ComputerStore.AdminApp
             };
             btnCancel.Click += async (s, e) => await CancelSelectedOrderAsync();
 
-            var btnApprove = new Button { Text = "Xác nhận đã thu", Location = new Point(550, 46), Size = new Size(135, 30) };
-            btnApprove.Click += async (s, e) => await ProcessSelectedAsync(false);
-            var btnPending = new Button { Text = "Chờ đối soát", Location = new Point(690, 46), Size = new Size(115, 30) };
-            btnPending.Click += async (s, e) => await ProcessSelectedAsync(true);
+            var btnApprove = new Button
+            {
+                Text = "Duyệt / Thu tiền",
+                Location = new Point(550, 46),
+                Size = new Size(135, 30),
+                BackColor = Color.FromArgb(255, 193, 7),
+                ForeColor = Color.Black,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnApprove.Click += async (s, e) => await ApproveSelectedOrderAsync();
 
             pnlTop.Controls.AddRange(new Control[]
             {
                 lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus,
-                btnFilter, btnReset, btnDetail, btnPrint, btnCancel, btnApprove, btnPending
+                btnFilter, btnReset, btnDetail, btnPrint, btnCancel, btnApprove
             });
 
             dgvOrders = new DataGridView
@@ -211,16 +219,137 @@ namespace ComputerStore.AdminApp
             }
         }
 
-        private async Task ProcessSelectedAsync(bool pending)
+        public async Task ApproveSelectedOrderAsync()
         {
             var order = await GetSelectedOrderAsync();
             if (order == null) return;
-            if (pending && order.PhuongThucThanhToan != "ChuyenKhoan") { MessageBox.Show("Chỉ chuyển khoản được ghi chờ đối soát."); return; }
-            if (MessageBox.Show(pending ? "Ghi nhận chờ đối soát?" : "Xác nhận đã thu tiền và hoàn tất đơn?", "Xác nhận", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+
+            if (order.TrangThai != "ChoThanhToan")
+            {
+                MessageBox.Show($"Đơn hàng đang ở trạng thái '{AdminDialogs.FormatOrderStatus(order.TrangThai)}', không thể duyệt thanh toán.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using var dlg = new Form
+            {
+                Text = $"Duyệt & Thu tiền đơn hàng #DH{order.MaDh:D5}",
+                Size = new Size(450, 345),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Color.White
+            };
+
+            var lblTotal = new Label
+            {
+                Text = $"Tổng phải thu: {order.TongTien:N0} đ",
+                Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                ForeColor = Color.FromArgb(220, 53, 69),
+                Location = new Point(20, 18),
+                AutoSize = true
+            };
+
+            var lblMethod = new Label { Text = "Phương thức thanh toán:", Location = new Point(20, 55), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var cbMethod = new ComboBox
+            {
+                Location = new Point(20, 77),
+                Size = new Size(390, 28),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.5f)
+            };
+            cbMethod.Items.Add(new { Value = "TienMat", Text = "Tiền mặt / COD" });
+            cbMethod.Items.Add(new { Value = "ChuyenKhoan", Text = "Chuyển khoản ngân hàng" });
+            cbMethod.Items.Add(new { Value = "The", Text = "Thẻ thanh toán (POS)" });
+            cbMethod.DisplayMember = "Text";
+            cbMethod.ValueMember = "Value";
+            cbMethod.SelectedIndex = order.PhuongThucThanhToan == "ChuyenKhoan" ? 1 : order.PhuongThucThanhToan == "The" ? 2 : 0;
+
+            var lblAmount = new Label { Text = "Số tiền thực thu (VNĐ):", Location = new Point(20, 115), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var txtAmount = new TextBox
+            {
+                Location = new Point(20, 137),
+                Size = new Size(190, 28),
+                Font = new Font("Segoe UI", 9.5f),
+                Text = order.TongTien.ToString("0")
+            };
+
+            var lblTrace = new Label { Text = "Mã giao dịch / Tham chiếu:", Location = new Point(225, 115), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var txtTrace = new TextBox
+            {
+                Location = new Point(225, 137),
+                Size = new Size(185, 28),
+                Font = new Font("Segoe UI", 9.5f)
+            };
+
+            var chkPending = new CheckBox
+            {
+                Text = "Ghi nhận Chờ đối soát (chưa trừ kho – Chuyển khoản / Thẻ)",
+                Location = new Point(20, 180),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9)
+            };
+
+            void SyncPendingToggle()
+            {
+                bool allowPending = cbMethod.SelectedIndex == 1 || cbMethod.SelectedIndex == 2;
+                chkPending.Enabled = allowPending;
+                if (!allowPending) chkPending.Checked = false;
+            }
+            cbMethod.SelectedIndexChanged += (s, e) => SyncPendingToggle();
+            SyncPendingToggle();
+
+            var btnOk = new Button
+            {
+                Text = "XÁC NHẬN DUYỆT",
+                Location = new Point(20, 225),
+                Size = new Size(185, 38),
+                BackColor = Color.FromArgb(25, 135, 84),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.OK
+            };
+            var btnClose = new Button
+            {
+                Text = "Hủy",
+                Location = new Point(220, 225),
+                Size = new Size(100, 38),
+                BackColor = Color.FromArgb(108, 117, 125),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.Cancel
+            };
+
+            dlg.Controls.AddRange(new Control[] { lblTotal, lblMethod, cbMethod, lblAmount, txtAmount, lblTrace, txtTrace, chkPending, btnOk, btnClose });
+            dlg.AcceptButton = btnOk;
+            dlg.CancelButton = btnClose;
+
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+            if (!decimal.TryParse(txtAmount.Text.Trim().Replace(",", "").Replace(".", ""), out decimal receivedAmount) || receivedAmount < 0)
+            {
+                MessageBox.Show("Số tiền thực thu không hợp lệ.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            dynamic selectedItem = cbMethod.SelectedItem!;
+            string method = selectedItem.Value;
+
             using var context = new ComputerStoreContext();
             var service = new OrderService(context, new VoucherService(context));
-            var result = await service.ProcessPaymentAsync(order.MaDh, order.PhuongThucThanhToan, order.TongTien, markForReconciliation: pending, adminId: _currentAdminId);
-            MessageBox.Show(result.Message);
+            var result = await service.ProcessPaymentAsync(
+                order.MaDh,
+                method,
+                receivedAmount,
+                txtTrace.Text,
+                markForReconciliation: chkPending.Checked,
+                adminId: _currentAdminId);
+
+            MessageBox.Show(result.Message, "Kết quả thanh toán", MessageBoxButtons.OK, result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             await LoadDataAsync();
         }
 

@@ -39,7 +39,7 @@ namespace ComputerStore.Services
             return await CreateOrderAsync(userId, customer.MaKh, items, paymentMethod, notes: fullNotes);
         }
 
-        // UC03.01 - Lập đơn hàng (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
+        // UC04.01 - Khởi tạo đơn hàng (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
         public async Task<(bool Success, string Message, DonHang? Order)> CreateOrderAsync(
             int staffId,
             int? customerId,
@@ -60,7 +60,7 @@ namespace ComputerStore.Services
             var staff = await _context.NguoiDungs.FindAsync(staffId);
             if (staff == null || !staff.TrangThai)
             {
-                return (false, "Tài khoản nhân viên không hợp lệ hoặc đang bị khóa.", null);
+                return (false, "Tài khoản người dùng không hợp lệ hoặc đang bị khóa.", null);
             }
 
             if (customerId.HasValue && customerId.Value > 0)
@@ -204,7 +204,7 @@ namespace ComputerStore.Services
                     return (false, $"Đơn hàng đang ở trạng thái '{order.TrangThai}', không thể thanh toán.", null);
                 }
 
-                // Trường hợp E4 (UC06.01): Đã nhận chuyển khoản/thẻ nhưng cần đối soát, chưa chốt Hoàn tất
+                // Trường hợp E3 (UC06.01): Đã nhận chuyển khoản/thẻ nhưng cần đối soát, chưa chốt Hoàn tất
                 if (markForReconciliation)
                 {
                     if (await _context.ThanhToans.AnyAsync(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat"))
@@ -263,18 +263,40 @@ namespace ComputerStore.Services
                 order.CapNhatTrangThai("HoanTat");
                 order.PhuongThucThanhToan = paymentMethod;
 
-                // Ghi nhận bản ghi thanh toán
-                var payment = new ThanhToan
+                // Ghi nhận bản ghi thanh toán (ThanhCong | ChoDoiSoat | ThatBai)
+                var pendingPayments = await _context.ThanhToans
+                    .Where(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat")
+                    .ToListAsync();
+
+                ThanhToan payment;
+                if (pendingPayments.Count > 0)
                 {
-                    MaDh = order.MaDh,
-                    SoTien = order.TongTien,
-                    PhuongThuc = paymentMethod,
-                    MaGiaoDich = string.IsNullOrWhiteSpace(transactionTrace) ? null : transactionTrace.Trim()
-                };
-                payment.XacNhanThanhToan();
-                var pendingPayments = await _context.ThanhToans.Where(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat").ToListAsync();
-                foreach (var pending in pendingPayments) pending.TrangThai = "DaDoiSoat";
-                _context.ThanhToans.Add(payment);
+                    payment = pendingPayments[0];
+                    payment.SoTien = order.TongTien;
+                    payment.PhuongThuc = paymentMethod;
+                    if (!string.IsNullOrWhiteSpace(transactionTrace))
+                    {
+                        payment.MaGiaoDich = transactionTrace.Trim();
+                    }
+                    payment.XacNhanThanhToan();
+
+                    for (int i = 1; i < pendingPayments.Count; i++)
+                    {
+                        pendingPayments[i].CapNhatTrangThai("ThatBai");
+                    }
+                }
+                else
+                {
+                    payment = new ThanhToan
+                    {
+                        MaDh = order.MaDh,
+                        SoTien = order.TongTien,
+                        PhuongThuc = paymentMethod,
+                        MaGiaoDich = string.IsNullOrWhiteSpace(transactionTrace) ? null : transactionTrace.Trim()
+                    };
+                    payment.XacNhanThanhToan();
+                    _context.ThanhToans.Add(payment);
+                }
 
                 await _context.SaveChangesAsync();
                 if (transaction != null) await transaction.CommitAsync();
@@ -288,17 +310,17 @@ namespace ComputerStore.Services
             }
         }
 
-        // UC03.03 - Hủy đơn chờ thanh toán
+        // UC04.03 - Hủy đơn chờ thanh toán
         public async Task<(bool Success, string Message)> CancelOrderAsync(int orderId, int userId, string userRole)
         {
             using var transaction = await BeginTransactionIfSupportedAsync();
             var order = await _context.DonHangs.FindAsync(orderId);
             if (order == null) return (false, "Đơn hàng không tồn tại.");
 
-            // Kiểm tra quyền: Nhân viên chỉ được hủy đơn do chính mình lập
+            // Kiểm tra quyền: Khách hàng chỉ được hủy đơn của chính mình; Admin được hủy đơn chờ toàn hệ thống
             if (userRole != "Admin" && order.MaNd != userId)
             {
-                return (false, "Bạn không có quyền hủy đơn hàng do nhân viên khác lập.");
+                return (false, "Bạn không có quyền hủy đơn hàng của tài khoản khác.");
             }
 
             if (!order.HuyDon())
@@ -309,14 +331,14 @@ namespace ComputerStore.Services
             var pendingPayments = await _context.ThanhToans
                 .Where(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat")
                 .ToListAsync();
-            foreach (var payment in pendingPayments) payment.TrangThai = "DaHuy";
+            foreach (var payment in pendingPayments) payment.CapNhatTrangThai("ThatBai");
 
             await _context.SaveChangesAsync();
             if (transaction != null) await transaction.CommitAsync();
             return (true, "Đã hủy đơn hàng thành công.");
         }
 
-        // UC03.02 - Tra cứu đơn hàng theo quyền
+        // UC04.02 - Tra cứu đơn hàng theo quyền
         public async Task<List<DonHang>> GetOrdersAsync(
             int? staffId = null,
             string? status = null,
@@ -330,7 +352,7 @@ namespace ComputerStore.Services
                 return new List<DonHang>();
             }
 
-            // UC03.02: Bộ lọc nhân viên không được mở rộng quyền truy cập của Nhân viên
+            // UC04.02: Khách hàng chỉ xem được đơn hàng thuộc chính tài khoản của mình
             if (currentUserRole != null && currentUserRole != "Admin")
             {
                 staffId = currentUserId ?? -1;

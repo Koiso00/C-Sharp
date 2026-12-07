@@ -32,6 +32,7 @@ public class DetailModel(ProductService _productService) : PageModel
             cart[id] = (int)count;
             CartSessionHelper.SaveCart(HttpContext.Session, cart);
         }
-        return buyNow ? RedirectToPage("/Shop/Cart") : RedirectToPage(new { id });
+        _ = buyNow;
+        return RedirectToPage("/Shop/Cart");
     }
 }

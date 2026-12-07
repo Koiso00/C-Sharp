@@ -117,8 +117,6 @@ namespace ComputerStore.AdminApp
             cbPayStatus.Items.Add(new { Value = "", Text = "-- Tất cả --" });
             cbPayStatus.Items.Add(new { Value = "ThanhCong", Text = "Thành công" });
             cbPayStatus.Items.Add(new { Value = "ChoDoiSoat", Text = "Chờ đối soát" });
-            cbPayStatus.Items.Add(new { Value = "DaHuy", Text = "Đã hủy" });
-            cbPayStatus.Items.Add(new { Value = "DaDoiSoat", Text = "Đã đối soát" });
             cbPayStatus.Items.Add(new { Value = "ThatBai", Text = "Thất bại" });
             cbPayStatus.DisplayMember = "Text";
             cbPayStatus.ValueMember = "Value";

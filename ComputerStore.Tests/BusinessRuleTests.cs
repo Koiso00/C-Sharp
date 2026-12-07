@@ -58,6 +58,7 @@ namespace ComputerStore.Tests
             Assert.False((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "123", "Địa chỉ")).Success);
             Assert.False((await auth.RegisterCustomerAsync("Trùng", "khachhang1@gmail.com", "0909999998", "pass123", "Địa chỉ")).Success);
             Assert.True((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
+            Assert.True((await auth.RegisterCustomerAsync("Bình Không ĐC", "binh@example.com", "0908888777", "pass123", null)).Success);
             Assert.False((await auth.RegisterCustomerAsync("An khác", "khac@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
 
             var login = await auth.LoginAsync("an@example.com", "pass123");
@@ -224,6 +225,13 @@ namespace ComputerStore.Tests
             Assert.Equal("ChoDoiSoat", payment.TrangThai);
             Assert.Equal("ChoThanhToan", (await context.DonHangs.FindAsync(order.MaDh))!.TrangThai);
             Assert.Equal(initialStock, (await context.SanPhams.FindAsync(sp.MaSp))!.SoLuongTon);
+
+            var (finalSucc, _, finalPay) = await orderService.ProcessPaymentAsync(
+                order.MaDh, "ChuyenKhoan", order.TongTien, "VCB-123456", markForReconciliation: false, adminId: admin.MaNd);
+            Assert.True(finalSucc);
+            Assert.Equal("ThanhCong", finalPay!.TrangThai);
+            Assert.All(await context.ThanhToans.Where(t => t.MaDh == order.MaDh).ToListAsync(),
+                t => Assert.Contains(t.TrangThai, new[] { "ThanhCong", "ChoDoiSoat", "ThatBai" }));
         }
 
         [Fact]

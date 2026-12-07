@@ -15,7 +15,7 @@ namespace ComputerStore.Core.Entities
         public int? MaKh { get; set; } // Nullable nếu là "Khách lẻ"
         public virtual KhachHang? KhachHang { get; set; }
 
-        public int MaNd { get; set; } // Nhân viên lập đơn
+        public int MaNd { get; set; } // Tài khoản NguoiDung đặt hàng / xử lý đơn
         public virtual NguoiDung NguoiDung { get; set; } = null!;
 
         public int? MaKm { get; set; } // Khuyến mãi áp dụng nếu có

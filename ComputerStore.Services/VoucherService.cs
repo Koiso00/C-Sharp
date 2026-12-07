@@ -58,7 +58,7 @@ namespace ComputerStore.Services
             return (true, $"Đã vô hiệu hóa mã giảm giá '{km.MaCode}'.");
         }
 
-        // Tự động kiểm tra & tìm mã giảm giá tối ưu cho đơn hàng (Lập đơn POS)
+        // Tự động kiểm tra & tìm mã giảm giá tối ưu cho đơn hàng trực tuyến (UC04.01)
         public async Task<(KhuyenMai? Voucher, decimal DiscountAmount)> EvaluateBestVoucherAsync(decimal orderTotal)
         {
             var now = DateTime.Now;
