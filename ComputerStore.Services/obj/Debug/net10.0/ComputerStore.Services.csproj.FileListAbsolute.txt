@@ -39,3 +39,9 @@ C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminPreview\ComputerStore.Servic
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Services.deps.json
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Services.dll
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Services.pdb
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Services.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Services.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Services.pdb
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Services.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Services.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Services.pdb

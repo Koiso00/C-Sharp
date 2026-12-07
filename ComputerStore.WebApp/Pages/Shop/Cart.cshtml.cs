@@ -1,17 +1,16 @@
 using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using ComputerStore.Services;
+using ComputerStore.WebApp.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using System.Text.Json;
 
 namespace ComputerStore.WebApp.Pages.Shop;
 
 public class CartModel(ProductService products, VoucherService vouchers, OrderService orders, ComputerStoreContext db) : PageModel
 {
-    private const string Key = "cart";
     public List<(SanPham Product, int Quantity)> Items { get; set; } = [];
     public decimal Total { get; set; }
     public decimal Discount { get; set; }
@@ -23,8 +22,8 @@ public class CartModel(ProductService products, VoucherService vouchers, OrderSe
     [BindProperty] public string Method { get; set; } = "COD";
     [BindProperty] public string? Notes { get; set; }
 
-    private Dictionary<int, int> ReadCart() => JsonSerializer.Deserialize<Dictionary<int, int>>(HttpContext.Session.GetString(Key) ?? "{}") ?? new();
-    private void SaveCart(Dictionary<int, int> cart) => HttpContext.Session.SetString(Key, JsonSerializer.Serialize(cart));
+    private Dictionary<int, int> ReadCart() => CartSessionHelper.Read(HttpContext.Session);
+    private void SaveCart(Dictionary<int, int> cart) => CartSessionHelper.Save(HttpContext.Session, cart);
 
     private async Task LoadItemsAsync()
     {
@@ -81,7 +80,7 @@ public class CartModel(ProductService products, VoucherService vouchers, OrderSe
     }
 
     public IActionResult OnPostRemoveAsync(int id) { var cart = ReadCart(); cart.Remove(id); SaveCart(cart); return RedirectToPage(); }
-    public IActionResult OnPostClearAsync() { HttpContext.Session.Remove(Key); return RedirectToPage(); }
+    public IActionResult OnPostClearAsync() { CartSessionHelper.Clear(HttpContext.Session); return RedirectToPage(); }
 
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
@@ -89,6 +88,6 @@ public class CartModel(ProductService products, VoucherService vouchers, OrderSe
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Challenge();
         var result = await orders.CreateCustomerOrderAsync(userId, ReadCart().Select(x => (x.Key, x.Value)).ToList(), Method, Name, Phone, Address, Notes);
         if (!result.Success) { Error = result.Message; await LoadItemsAsync(); return Page(); }
-        HttpContext.Session.Remove(Key); return RedirectToPage("/Shop/MyOrders");
+        CartSessionHelper.Clear(HttpContext.Session); return RedirectToPage("/Shop/MyOrders");
     }
 }

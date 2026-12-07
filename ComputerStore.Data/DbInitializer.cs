@@ -162,17 +162,17 @@ namespace ComputerStore.Data
                 context.NhaCungCaps.AddRange(
                     new NhaCungCap
                     {
-                        TenNcc = "Công ty TNHH Phân Phối Dầu Khí (PSD)",
-                        Sdt = "02839115588",
-                        Email = "contact@psd.com.vn",
-                        DiaChi = "Tòa nhà Petrovietnam, Lê Duẩn, Q.1, TP.HCM"
+                        TenNcc = "Nhà phân phối máy tính Minh An (mẫu)",
+                        Sdt = "0900000001",
+                        Email = "minhan@example.com",
+                        DiaChi = "TP. Hồ Chí Minh"
                     },
                     new NhaCungCap
                     {
-                        TenNcc = "Công ty Cổ phần Synnex FPT",
-                        Sdt = "02473006666",
-                        Email = "support@synnexfpt.com.vn",
-                        DiaChi = "Khu Công nghệ cao, TP. Thủ Đức, TP.HCM"
+                        TenNcc = "Nhà phân phối linh kiện Thiên Hà (mẫu)",
+                        Sdt = "0900000002",
+                        Email = "thienha@example.com",
+                        DiaChi = "TP. Hồ Chí Minh"
                     }
                 );
                 context.SaveChanges();

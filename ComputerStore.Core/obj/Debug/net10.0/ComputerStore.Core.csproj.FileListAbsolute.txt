@@ -27,3 +27,9 @@ C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminPreview\ComputerStore.Core.p
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Core.deps.json
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Core.dll
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.Core.pdb
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Core.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Core.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.Core.pdb
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Core.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Core.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.Core.pdb

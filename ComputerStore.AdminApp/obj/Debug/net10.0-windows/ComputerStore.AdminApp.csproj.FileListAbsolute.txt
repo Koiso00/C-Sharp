@@ -161,3 +161,7 @@ C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.AdminApp
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.AdminApp.runtimeconfig.json
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.AdminApp.dll
 C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminCheck\ComputerStore.AdminApp.pdb
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.AdminApp.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.AdminApp.runtimeconfig.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.AdminApp.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreAdminLocal\ComputerStore.AdminApp.pdb

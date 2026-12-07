@@ -214,3 +214,35 @@
 - Git đã theo dõi 497 tệp trong các thư mục `bin`/`obj`; `.gitignore` không tự ngừng theo dõi các tệp này. Cần loại chúng khỏi Git index để thay đổi có hiệu lực, đồng thời giữ file trên máy.
 - Đã thử bỏ theo dõi bằng `git rm --cached`, nhưng Git báo `.git/index.lock` đang tồn tại và có tiến trình Git; chưa thay đổi index và không tự xóa lock.
 - Tiếp theo: kiểm tra danh sách thay đổi trước khi commit và tiếp tục kiểm thử luồng Web → WinForms → Web.
+
+## Đã thực hiện: dữ liệu mẫu và cấu trúc giỏ hàng
+
+- Theo yêu cầu, bỏ qua khác biệt về tài khoản khách mẫu; không thay đổi hoặc đặt lại các tài khoản đã có.
+- Thay hai tên nhà cung cấp mặc định bằng tên nhà phân phối máy tính/linh kiện giả định có nhãn `(mẫu)`, với thông tin liên hệ ví dụ; thay đổi seed chỉ áp dụng khi danh sách nhà cung cấp được khởi tạo mới.
+- Tách `Helpers/CartSessionHelper.cs` theo mô tả trong báo cáo, giữ nguyên khóa Session và hành vi giỏ hàng.
+- Tiếp theo: kiểm tra CSDL preview để cập nhật chính xác hai dòng mẫu đang hiển thị, không đổi dữ liệu nhà cung cấp khác; kiểm thử lại và ghi nhận khác biệt chưa giải quyết.
+
+## Đã thực hiện: đổi tên hai nhà cung cấp trong preview
+
+- Đổi tên chính xác hai bản ghi mẫu trong `ComputerStoreLocalPreview` thành nhà phân phối máy tính/linh kiện giả định; mỗi lệnh khớp và cập nhật đúng một dòng. Giữ mã nhà cung cấp, lịch sử nhập hàng và thông tin liên hệ hiện có.
+- Danh sách nhà cung cấp trong cửa sổ WinForms đang mở có thể cần đóng/mở lại màn hình để tải lại dữ liệu.
+- Tiếp theo: kiểm thử cấu trúc giỏ sau khi tách helper và rà soát các khác biệt cần cập nhật trong báo cáo, không thay đổi tài khoản khách mẫu.
+
+## Đã kiểm tra: đối chiếu và kiểm thử sau điều chỉnh
+
+- SQL xác nhận hai tên nhà cung cấp preview đã được cập nhật đúng dấu tiếng Việt. Dữ liệu seed mới dùng thông tin liên hệ giả định; hai bản ghi preview chỉ đổi tên, còn liên hệ cũ để tránh tự ý thay dữ liệu khác.
+- Web build thành công; chạy toàn bộ test với SQL Server trên CSDL thử nghiệm riêng: **30/30 đạt**. Các kiểm thử này chưa xác nhận lại thao tác giỏ bằng trình duyệt sau khi tách helper.
+- Theo yêu cầu, không điều chỉnh tài khoản khách mẫu. Tên CSDL trong báo cáo `ComputerStoreDb` vẫn khác cấu hình hiện tại; không tự ý đổi CSDL hay xóa/chuyển dữ liệu. Báo cáo Word vẫn ghi 19 test trong khi kết quả thực tế là 30 test; cần cập nhật báo cáo sau khi nhóm xác nhận cách trình bày.
+- Còn cần kiểm tra trực quan luồng Web → WinForms → Web và đối chiếu báo cáo Word với cấu hình thực tế.
+
+## Kiểm tra trước khi đồng bộ tên CSDL với báo cáo
+
+- SQL Server hiện có cả `ComputerStoreDb` và `ComputerStoreLocalPreview`; mỗi CSDL có 12 bảng, 1 đơn hàng và 2 tài khoản tại thời điểm kiểm tra.
+- `ComputerStoreDb` thiếu các cột `KhachHangs.MaNd` và bốn cột thông tin giao hàng/Admin xử lý trong `DonHangs` so với preview. Chuyển cấu hình trực tiếp sang CSDL cũ có thể làm ứng dụng mới lỗi; đổi tên preview trùng với CSDL có sẵn cũng cần phương án giữ dữ liệu.
+- Chưa đổi tên, xóa hay ghi đè CSDL nào. Cần xác định dữ liệu nào làm dữ liệu chính trước khi chuẩn bị chuyển đổi an toàn.
+
+## Khởi chạy local bằng CSDL preview
+
+- Đã chạy bản Web build mới tại `http://localhost:5110`, kiểm tra HTTP 200; phiên cũ tại cổng 5107 được giữ nguyên.
+- Đã khởi chạy WinForms với cấu hình `ComputerStoreLocalPreview`, cùng CSDL với Web mới. Chưa tự đăng nhập hoặc xác nhận toàn bộ luồng giao diện.
+- Chưa thay đổi quyết định về hai CSDL `ComputerStoreDb` và `ComputerStoreLocalPreview`; dữ liệu hiện có được giữ nguyên.

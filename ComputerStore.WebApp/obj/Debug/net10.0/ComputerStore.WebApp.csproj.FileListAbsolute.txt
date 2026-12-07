@@ -305,3 +305,11 @@ D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\Computer.471AB92E.Up2Dat
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\ComputerStore.WebApp.genruntimeconfig.cache
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\ref\ComputerStore.WebApp.dll
 D:\IT\C#\C-Sharp\ComputerStore.WebApp\obj\Debug\net10.0\compressed\vqdc82ye18-{0}-xx5kpefrwl-xx5kpefrwl.gz
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\appsettings.Development.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\appsettings.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.staticwebassets.runtime.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.staticwebassets.endpoints.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.deps.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.runtimeconfig.json
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.dll
+C:\Users\user1\AppData\Local\Temp\ComputerStoreWebCheck\ComputerStore.WebApp.pdb
