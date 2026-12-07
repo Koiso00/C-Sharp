@@ -63,7 +63,7 @@ namespace ComputerStore.AdminApp
             cbStatus.ValueMember = "Value";
             cbStatus.SelectedIndex = 0;
 
-            var lblStaff = new Label { Text = "Nhân viên:", Location = new Point(570, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblStaff = new Label { Text = "Khách hàng:", Location = new Point(570, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             cbStaff = new ComboBox
             {
                 Location = new Point(645, 10),
@@ -145,10 +145,15 @@ namespace ComputerStore.AdminApp
             };
             btnCancel.Click += async (s, e) => await CancelSelectedOrderAsync();
 
+            var btnApprove = new Button { Text = "Xác nhận đã thu", Location = new Point(550, 46), Size = new Size(135, 30) };
+            btnApprove.Click += async (s, e) => await ProcessSelectedAsync(false);
+            var btnPending = new Button { Text = "Chờ đối soát", Location = new Point(690, 46), Size = new Size(115, 30) };
+            btnPending.Click += async (s, e) => await ProcessSelectedAsync(true);
+
             pnlTop.Controls.AddRange(new Control[]
             {
                 lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus, lblStaff, cbStaff,
-                btnFilter, btnReset, btnDetail, btnPrint, btnCancel
+                btnFilter, btnReset, btnDetail, btnPrint, btnCancel, btnApprove, btnPending
             });
 
             dgvOrders = new DataGridView
@@ -180,11 +185,10 @@ namespace ComputerStore.AdminApp
         private async Task LoadStaffFilterAsync()
         {
             using var context = new ComputerStoreContext();
-            var empService = new EmployeeService(context);
-            var staffList = await empService.GetEmployeesAsync();
+            var staffList = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(context.NguoiDungs.Where(u => u.VaiTro == "KhachHang"));
 
             cbStaff.Items.Clear();
-            cbStaff.Items.Add(new { Id = 0, Name = "-- Tất cả nhân viên --" });
+            cbStaff.Items.Add(new { Id = 0, Name = "-- Tất cả khách hàng --" });
             foreach (var u in staffList)
             {
                 cbStaff.Items.Add(new { Id = u.MaNd, Name = u.HoTen });
@@ -232,7 +236,9 @@ namespace ComputerStore.AdminApp
                     Mã_Đơn = "#DH" + o.MaDh.ToString("D5"),
                     Thời_Gian = o.NgayDat.ToString("dd/MM/yyyy HH:mm"),
                     Khách_Hàng = o.KhachHang?.HoTen ?? "Khách lẻ",
-                    Nhân_Viên = o.NguoiDung?.HoTen ?? "-",
+                    Người_Nhận = o.TenNguoiNhan,
+                    Điện_Thoại = o.SdtNguoiNhan,
+                    Địa_Chỉ = o.DiaChiGiaoHang,
                     Tiền_Hàng = o.TongTienHang.ToString("N0") + " đ",
                     Giảm_Giá = o.TienGiamGia.ToString("N0") + " đ",
                     Tổng_Tiền = o.TongTien.ToString("N0") + " đ",
@@ -244,6 +250,19 @@ namespace ComputerStore.AdminApp
             {
                 MessageBox.Show("Lỗi tải danh sách đơn hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private async Task ProcessSelectedAsync(bool pending)
+        {
+            var order = await GetSelectedOrderAsync();
+            if (order == null) return;
+            if (pending && order.PhuongThucThanhToan != "ChuyenKhoan") { MessageBox.Show("Chỉ chuyển khoản được ghi chờ đối soát."); return; }
+            if (MessageBox.Show(pending ? "Ghi nhận chờ đối soát?" : "Xác nhận đã thu tiền và hoàn tất đơn?", "Xác nhận", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            using var context = new ComputerStoreContext();
+            var service = new OrderService(context, new VoucherService(context));
+            var result = await service.ProcessPaymentAsync(order.MaDh, order.PhuongThucThanhToan, order.TongTien, markForReconciliation: pending, adminId: _currentAdminId);
+            MessageBox.Show(result.Message);
+            await LoadDataAsync();
         }
 
         private async Task<DonHang?> GetSelectedOrderAsync()

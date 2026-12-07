@@ -18,6 +18,7 @@ namespace ComputerStore.AdminApp
         public static string FormatPaymentMethod(string method) => method switch
         {
             "TienMat" => "Tiền mặt",
+            "COD" => "COD (thu khi nhận hàng)",
             "ChuyenKhoan" => "Chuyển khoản",
             "The" => "Thẻ POS",
             _ => method
@@ -27,6 +28,8 @@ namespace ComputerStore.AdminApp
         {
             "ThanhCong" => "Thành công",
             "ChoDoiSoat" => "Chờ đối soát",
+            "DaHuy" => "Đã hủy",
+            "DaDoiSoat" => "Đã đối soát",
             "ThatBai" => "Thất bại",
             _ => status
         };
@@ -47,7 +50,7 @@ namespace ComputerStore.AdminApp
             var pnlInfo = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 135,
+                Height = 190,
                 Padding = new Padding(15),
                 BackColor = Color.FromArgb(248, 250, 252)
             };
@@ -67,7 +70,7 @@ namespace ComputerStore.AdminApp
 
             var lblMeta1 = new Label
             {
-                Text = $"Ngày lập: {order.NgayDat:dd/MM/yyyy HH:mm:ss}   |   Nhân viên lập: {order.NguoiDung?.HoTen ?? "-"}",
+                Text = $"Ngày lập: {order.NgayDat:dd/MM/yyyy HH:mm:ss}   |   Người đặt: {order.NguoiDung?.HoTen ?? "-"}",
                 Font = new Font("Segoe UI", 9.5f),
                 Location = new Point(15, 42),
                 AutoSize = true
@@ -94,7 +97,17 @@ namespace ComputerStore.AdminApp
                 AutoSize = true
             };
 
-            pnlInfo.Controls.AddRange(new Control[] { lblHeader, lblMeta1, lblMeta2, lblMoney });
+            var lblDelivery = new Label
+            {
+                Text = $"Người nhận: {order.TenNguoiNhan ?? "-"} | SĐT: {order.SdtNguoiNhan ?? "-"} | Địa chỉ: {order.DiaChiGiaoHang ?? "-"}",
+                Font = new Font("Segoe UI", 9), Location = new Point(15, 124), AutoSize = false, Size = new Size(710, 23)
+            };
+            var lblNotes = new Label
+            {
+                Text = $"Ghi chú: {order.GhiChu ?? "Không có"}",
+                Font = new Font("Segoe UI", 9), Location = new Point(15, 150), AutoSize = false, Size = new Size(710, 30)
+            };
+            pnlInfo.Controls.AddRange(new Control[] { lblHeader, lblMeta1, lblMeta2, lblMoney, lblDelivery, lblNotes });
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
 
@@ -202,7 +215,7 @@ namespace ComputerStore.AdminApp
                 y += 24;
                 e.Graphics.DrawString($"Ngày lập: {order.NgayDat:dd/MM/yyyy HH:mm:ss}", regularFont, Brushes.Black, left, y);
                 y += 22;
-                e.Graphics.DrawString($"Nhân viên: {order.NguoiDung?.HoTen ?? "-"}", regularFont, Brushes.Black, left, y);
+                e.Graphics.DrawString($"Người xử lý: {order.AdminXuLy?.HoTen ?? "-"}", regularFont, Brushes.Black, left, y);
                 y += 22;
                 e.Graphics.DrawString($"Khách hàng: {(order.KhachHang != null ? $"{order.KhachHang.HoTen} - {order.KhachHang.Sdt}" : "Khách lẻ")}", regularFont, Brushes.Black, left, y);
                 y += 28;

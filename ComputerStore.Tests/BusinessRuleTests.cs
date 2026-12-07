@@ -9,6 +9,163 @@ namespace ComputerStore.Tests
 {
     public class BusinessRuleTests
     {
+        [Fact]
+        public async Task FreshDatabase_CreatesLinkedSampleCustomer_WithoutResettingExistingAccount()
+        {
+            using var context = GetInMemoryContext(nameof(FreshDatabase_CreatesLinkedSampleCustomer_WithoutResettingExistingAccount));
+            var auth = new AuthService(context);
+            var login = await auth.LoginAsync("khachhang1@gmail.com", "kh123");
+            Assert.True(login.Success);
+            var customer = await context.KhachHangs.SingleAsync(k => k.MaNd == login.User!.MaNd);
+            Assert.Equal("KhachHang", login.User!.VaiTro);
+            Assert.Equal("0907777888", customer.Sdt);
+            login.User.DoiMatKhau("newpass123");
+            await context.SaveChangesAsync();
+            DbInitializer.Seed(context);
+            Assert.True((await auth.LoginAsync("khachhang1@gmail.com", "newpass123")).Success);
+            Assert.False((await auth.LoginAsync("khachhang1@gmail.com", "kh123")).Success);
+        }
+
+        [Fact]
+        public async Task OnlineOrder_SavesNoteAndRejectsOverlongNote()
+        {
+            using var context = GetInMemoryContext(nameof(OnlineOrder_SavesNoteAndRejectsOverlongNote));
+            var customer = (await new AuthService(context).LoginAsync("khachhang1@gmail.com", "kh123")).User!;
+            var product = await context.SanPhams.FirstAsync(p => p.SoLuongTon > 0);
+            var service = new OrderService(context, new VoucherService(context));
+            var rejected = await service.CreateCustomerOrderAsync(customer.MaNd, [(product.MaSp, 1)], "COD", "Khách", "0907777888", "Địa chỉ", new string('x', 1001));
+            Assert.False(rejected.Success);
+            Assert.Empty(await context.DonHangs.ToListAsync());
+            var created = await service.CreateCustomerOrderAsync(customer.MaNd, [(product.MaSp, 1)], "COD", "Khách", "0907777888", "Địa chỉ", " Giao buổi chiều ");
+            Assert.True(created.Success, created.Message);
+            Assert.Equal("Giao buổi chiều", created.Order!.GhiChu);
+        }
+
+        [Fact]
+        public async Task RegisterCustomer_ValidatesInputsAndCreatesLinkedAccount()
+        {
+            using var context = GetInMemoryContext(nameof(RegisterCustomer_ValidatesInputsAndCreatesLinkedAccount));
+            var auth = new AuthService(context);
+            Assert.False((await auth.RegisterCustomerAsync("An", "bad-email", "0909999999", "pass123", "Địa chỉ")).Success);
+            Assert.False((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "123", "Địa chỉ")).Success);
+            Assert.True((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
+            Assert.False((await auth.RegisterCustomerAsync("An khác", "an@example.com", "0909999998", "pass123", "Địa chỉ")).Success);
+            Assert.False((await auth.RegisterCustomerAsync("An khác", "khac@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
+            var login = await auth.LoginAsync("an@example.com", "pass123");
+            Assert.True(login.Success);
+            Assert.Equal("KhachHang", login.User!.VaiTro);
+            Assert.Equal(login.User.MaNd, (await context.KhachHangs.SingleAsync(k => k.Email == "an@example.com")).MaNd);
+        }
+
+        [Fact]
+        public async Task CustomerOrder_PreservesStockAndRestrictsAccessUntilAdminApproves()
+        {
+            using var context = GetInMemoryContext(nameof(CustomerOrder_PreservesStockAndRestrictsAccessUntilAdminApproves));
+            var auth = new AuthService(context);
+            Assert.True((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
+            Assert.True((await auth.RegisterCustomerAsync("Binh", "binh@example.com", "0909999998", "pass123", "Địa chỉ")).Success);
+            var customer = (await auth.LoginAsync("an@example.com", "pass123")).User!;
+            var other = (await auth.LoginAsync("binh@example.com", "pass123")).User!;
+            var admin = await context.NguoiDungs.FirstAsync(u => u.VaiTro == "Admin");
+            var product = await context.SanPhams.FirstAsync(p => p.SoLuongTon >= 2);
+            var initialStock = product.SoLuongTon;
+            var service = new OrderService(context, new VoucherService(context));
+            var result = await service.CreateCustomerOrderAsync(customer.MaNd, [(product.MaSp, 2)], "COD", "Người nhận", "0909999999", "Địa chỉ giao hàng");
+            Assert.True(result.Success, result.Message);
+            var order = Assert.IsType<DonHang>(result.Order);
+            Assert.Equal(initialStock, product.SoLuongTon);
+            Assert.Equal("Địa chỉ giao hàng", order.DiaChiGiaoHang);
+            Assert.Null(await service.GetOrderByIdAsync(order.MaDh, other.MaNd, "KhachHang"));
+            Assert.Empty(await service.GetOrdersAsync(currentUserId: other.MaNd, currentUserRole: "KhachHang"));
+            Assert.False((await service.CancelOrderAsync(order.MaDh, other.MaNd, "KhachHang")).Success);
+            Assert.True((await service.ProcessPaymentAsync(order.MaDh, "COD", order.TongTien, adminId: admin.MaNd)).Success);
+            Assert.Equal(initialStock - 2, product.SoLuongTon);
+            Assert.Equal(admin.MaNd, order.MaAdminXuLy);
+            Assert.False((await service.ProcessPaymentAsync(order.MaDh, "COD", order.TongTien, adminId: admin.MaNd)).Success);
+        }
+
+        [Fact]
+        public async Task CustomerOrder_ExpiredVoucherDoesNotChangeStockOrCompleteOrder()
+        {
+            using var context = GetInMemoryContext(nameof(CustomerOrder_ExpiredVoucherDoesNotChangeStockOrCompleteOrder));
+            var auth = new AuthService(context);
+            Assert.True((await auth.RegisterCustomerAsync("An", "an@example.com", "0909999999", "pass123", "Địa chỉ")).Success);
+            var customer = (await auth.LoginAsync("an@example.com", "pass123")).User!;
+            var admin = await context.NguoiDungs.FirstAsync(u => u.VaiTro == "Admin");
+            var product = await context.SanPhams.FirstAsync(p => p.GiaBan == 15000000m);
+            var stock = product.SoLuongTon;
+            var service = new OrderService(context, new VoucherService(context));
+            var result = await service.CreateCustomerOrderAsync(customer.MaNd, [(product.MaSp, 2)], "COD", "An", "0909999999", "Địa chỉ");
+            Assert.True(result.Success, result.Message);
+            var order = Assert.IsType<DonHang>(result.Order);
+            Assert.NotNull(order.MaKm);
+            var voucher = await context.KhuyenMais.FindAsync(order.MaKm);
+            voucher!.NgayKetThuc = DateTime.Now.AddDays(-1);
+            await context.SaveChangesAsync();
+            var payment = await service.ProcessPaymentAsync(order.MaDh, "COD", order.TongTien, adminId: admin.MaNd);
+            Assert.False(payment.Success);
+            Assert.Equal(stock, product.SoLuongTon);
+            Assert.Equal("ChoThanhToan", order.TrangThai);
+            Assert.Empty(await context.ThanhToans.Where(p => p.MaDh == order.MaDh).ToListAsync());
+        }
+
+        [Fact]
+        public async Task OnlineOrder_OnlyActiveAdminCanApprove()
+        {
+            var options = new DbContextOptionsBuilder<ComputerStoreContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            using var context = new ComputerStoreContext(options);
+            var customer = new NguoiDung { HoTen = "Khách", Email = "kh@example.com", Sdt = "0900000001", VaiTro = "KhachHang", TrangThai = true };
+            var admin = new NguoiDung { HoTen = "Admin", Email = "ad@example.com", Sdt = "0900000002", VaiTro = "Admin", TrangThai = false };
+            context.NguoiDungs.AddRange(customer, admin);
+            await context.SaveChangesAsync();
+            var order = new DonHang { MaNd = customer.MaNd, TrangThai = "ChoThanhToan", TongTien = 100 };
+            context.DonHangs.Add(order);
+            await context.SaveChangesAsync();
+            var service = new OrderService(context, new VoucherService(context));
+            Assert.False((await service.ProcessPaymentAsync(order.MaDh, "COD", 100)).Success);
+            Assert.False((await service.ProcessPaymentAsync(order.MaDh, "COD", 100, adminId: customer.MaNd)).Success);
+            Assert.False((await service.ProcessPaymentAsync(order.MaDh, "COD", 100, adminId: admin.MaNd)).Success);
+            Assert.Equal("ChoThanhToan", order.TrangThai);
+        }
+
+        [Fact]
+        public async Task CancelOrder_CancelsPendingReconciliationOnlyForAuthorizedOwner()
+        {
+            var options = new DbContextOptionsBuilder<ComputerStoreContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            using var context = new ComputerStoreContext(options);
+            var order = new DonHang { MaNd = 1, TrangThai = "ChoThanhToan" };
+            context.DonHangs.Add(order);
+            await context.SaveChangesAsync();
+            context.ThanhToans.Add(new ThanhToan { MaDh = order.MaDh, TrangThai = "ChoDoiSoat", SoTien = 100, PhuongThuc = "ChuyenKhoan" });
+            await context.SaveChangesAsync();
+            var service = new OrderService(context, new VoucherService(context));
+            Assert.False((await service.CancelOrderAsync(order.MaDh, 2, "KhachHang")).Success);
+            Assert.Equal("ChoDoiSoat", (await context.ThanhToans.SingleAsync()).TrangThai);
+            Assert.True((await service.CancelOrderAsync(order.MaDh, 1, "KhachHang")).Success);
+            Assert.Equal("DaHuy", (await context.ThanhToans.SingleAsync()).TrangThai);
+            Assert.Equal("DaHuy", order.TrangThai);
+            var report = await new ReportService(context).GetPaymentReconciliationAsync(DateTime.Today, DateTime.Today.AddDays(1));
+            Assert.Equal(0, report.PendingReconciliationCount);
+        }
+
+        [Fact]
+        public async Task Reconciliation_IncludesSuccessfulCodAndExcludesPendingCod()
+        {
+            var options = new DbContextOptionsBuilder<ComputerStoreContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            using var context = new ComputerStoreContext(options);
+            var order = new DonHang { MaNd = 1, TrangThai = "HoanTat" };
+            context.DonHangs.Add(order);
+            await context.SaveChangesAsync();
+            context.ThanhToans.AddRange(
+                new ThanhToan { MaDh = order.MaDh, SoTien = 100, PhuongThuc = "COD", TrangThai = "ThanhCong" },
+                new ThanhToan { MaDh = order.MaDh, SoTien = 50, PhuongThuc = "COD", TrangThai = "ChoDoiSoat" });
+            await context.SaveChangesAsync();
+            var report = await new ReportService(context).GetPaymentReconciliationAsync(DateTime.Today, DateTime.Today.AddDays(1));
+            Assert.Equal(100m, report.TotalCash);
+            Assert.Equal(100m, report.GrandTotal);
+            Assert.Equal(1, report.PendingReconciliationCount);
+        }
+
         private ComputerStoreContext GetInMemoryContext(string dbName)
         {
             var options = new DbContextOptionsBuilder<ComputerStoreContext>()
@@ -17,6 +174,13 @@ namespace ComputerStore.Tests
 
             var context = new ComputerStoreContext(options);
             DbInitializer.Seed(context);
+            if (!context.NguoiDungs.Any(u => u.VaiTro == "NhanVien"))
+            {
+                var staff = new NguoiDung { HoTen = "Nhân viên kiểm thử", Email = "nhanvien1@computerstore.com", Sdt = "0912345678", VaiTro = "NhanVien", TrangThai = true };
+                staff.DoiMatKhau("nv123");
+                context.NguoiDungs.Add(staff);
+                context.SaveChanges();
+            }
             return context;
         }
 

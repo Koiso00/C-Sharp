@@ -17,7 +17,7 @@ namespace ComputerStore.Services
         // UC04.01 - Xem danh sách nhân viên
         public async Task<List<NguoiDung>> GetEmployeesAsync(string? keyword = null)
         {
-            var query = _context.NguoiDungs.AsQueryable();
+            var query = _context.NguoiDungs.Where(u => u.VaiTro != "KhachHang");
 
             if (!string.IsNullOrWhiteSpace(keyword))
             {

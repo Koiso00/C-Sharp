@@ -19,8 +19,20 @@ namespace ComputerStore.Services
         private async Task<IDbContextTransaction?> BeginTransactionIfSupportedAsync()
         {
             return _context.Database.IsRelational()
-                ? await _context.Database.BeginTransactionAsync()
+                ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
                 : null;
+        }
+
+        public async Task<(bool Success, string Message, DonHang? Order)> CreateCustomerOrderAsync(int userId, List<(int ProductId, int Quantity)> items, string method, string name, string phone, string address, string? notes = null)
+        {
+            var user = await _context.NguoiDungs.FindAsync(userId);
+            var customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.MaNd == userId);
+            if (user == null || !user.TrangThai || user.VaiTro != "KhachHang" || customer == null)
+                return (false, "Tài khoản khách hàng không hợp lệ.", null);
+            if ((method != "COD" && method != "ChuyenKhoan") || string.IsNullOrWhiteSpace(name) || !ValidationHelper.IsValidPhone(phone) || string.IsNullOrWhiteSpace(address))
+                return (false, "Thông tin giao hàng hoặc phương thức thanh toán không hợp lệ.", null);
+            if (notes?.Trim().Length > 1000) return (false, "Ghi chú không được quá 1000 ký tự.", null);
+            return await CreateOrderAsync(userId, customer.MaKh, items, method, notes: notes, recipientName: name.Trim(), recipientPhone: ValidationHelper.NormalizePhone(phone), deliveryAddress: address.Trim());
         }
 
         // UC03.01 - Lập đơn hàng tại quầy (Trạng thái: ChoThanhToan, Chưa trừ tồn kho)
@@ -29,7 +41,8 @@ namespace ComputerStore.Services
             int? customerId,
             List<(int ProductId, int Quantity)> items,
             string paymentMethod = "TienMat",
-            string? notes = null)
+            string? notes = null,
+            string? recipientName = null, string? recipientPhone = null, string? deliveryAddress = null)
         {
             if (items == null || !items.Any())
             {
@@ -98,6 +111,7 @@ namespace ComputerStore.Services
                     NgayDat = DateTime.Now,
                     TrangThai = "ChoThanhToan",
                     PhuongThucThanhToan = paymentMethod,
+                    TenNguoiNhan = recipientName, SdtNguoiNhan = recipientPhone, DiaChiGiaoHang = deliveryAddress,
                     GhiChu = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
                 };
 
@@ -155,7 +169,8 @@ namespace ComputerStore.Services
             string paymentMethod,
             decimal receivedAmount,
             string? transactionTrace = null,
-            bool markForReconciliation = false)
+            bool markForReconciliation = false,
+            int? adminId = null)
         {
             if (!ValidationHelper.IsValidPaymentMethod(paymentMethod))
             {
@@ -173,9 +188,14 @@ namespace ComputerStore.Services
                 var order = await _context.DonHangs
                     .Include(d => d.ChiTietDonHangs)
                     .Include(d => d.KhuyenMai)
+                    .Include(d => d.NguoiDung)
                     .FirstOrDefaultAsync(d => d.MaDh == orderId);
 
                 if (order == null) return (false, "Đơn hàng không tồn tại.", null);
+
+                if (order.NguoiDung?.VaiTro == "KhachHang" &&
+                    (!adminId.HasValue || !await _context.NguoiDungs.AnyAsync(u => u.MaNd == adminId.Value && u.VaiTro == "Admin" && u.TrangThai)))
+                    return (false, "Chỉ quản trị viên đang hoạt động được xử lý đơn trực tuyến.", null);
 
                 if (order.TrangThai != "ChoThanhToan")
                 {
@@ -185,6 +205,8 @@ namespace ComputerStore.Services
                 // Trường hợp E4 (UC06.01): Đã nhận chuyển khoản/thẻ nhưng cần đối soát, chưa chốt Hoàn tất
                 if (markForReconciliation)
                 {
+                    if (await _context.ThanhToans.AnyAsync(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat"))
+                        return (false, "Đơn đã có giao dịch chờ đối soát.", null);
                     var pendingPayment = new ThanhToan
                     {
                         MaDh = order.MaDh,
@@ -209,6 +231,7 @@ namespace ComputerStore.Services
                 }
 
                 // Kiểm tra lại tồn kho 1 lần nữa tại thời điểm thanh toán
+                var productsToUpdate = new List<(SanPham Product, int Quantity)>();
                 foreach (var detail in order.ChiTietDonHangs)
                 {
                     var sp = await _context.SanPhams.FindAsync(detail.MaSp);
@@ -218,23 +241,25 @@ namespace ComputerStore.Services
                         return (false, $"Sản phẩm ID {detail.MaSp} không đủ tồn kho để hoàn tất đơn.", null);
                     }
 
-                    // Trừ tồn kho thực tế
-                    sp.CapNhatTonKho(-detail.SoLuong);
+                    productsToUpdate.Add((sp, detail.SoLuong));
                 }
 
                 // Ghi nhận lượt dùng mã giảm giá nếu có
                 if (order.MaKm.HasValue && order.KhuyenMai != null)
                 {
-                    if (order.KhuyenMai.DaSuDung >= order.KhuyenMai.SoLuong)
+                    if (!order.KhuyenMai.KiemTraHopLe(order.TongTienHang) || order.KhuyenMai.TinhTienGiam(order.TongTienHang) != order.TienGiamGia)
                     {
                         if (transaction != null) await transaction.RollbackAsync();
-                        return (false, $"Mã giảm giá '{order.KhuyenMai.MaCode}' đã hết lượt sử dụng.", null);
+                    return (false, $"Mã giảm giá '{order.KhuyenMai.MaCode}' không còn hợp lệ hoặc đã thay đổi.", null);
                     }
-                    order.KhuyenMai.DaSuDung += 1;
                 }
+
+                foreach (var item in productsToUpdate) item.Product.CapNhatTonKho(-item.Quantity);
+                if (order.KhuyenMai != null) order.KhuyenMai.DaSuDung += 1;
 
                 // Chuyển trạng thái đơn hàng sang Hoàn tất
                 order.CapNhatTrangThai("HoanTat");
+                order.MaAdminXuLy = adminId;
                 order.PhuongThucThanhToan = paymentMethod;
 
                 // Ghi nhận bản ghi thanh toán
@@ -246,6 +271,8 @@ namespace ComputerStore.Services
                     MaGiaoDich = string.IsNullOrWhiteSpace(transactionTrace) ? null : transactionTrace.Trim()
                 };
                 payment.XacNhanThanhToan();
+                var pendingPayments = await _context.ThanhToans.Where(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat").ToListAsync();
+                foreach (var pending in pendingPayments) pending.TrangThai = "DaDoiSoat";
                 _context.ThanhToans.Add(payment);
 
                 await _context.SaveChangesAsync();
@@ -263,6 +290,7 @@ namespace ComputerStore.Services
         // UC03.03 - Hủy đơn chờ thanh toán
         public async Task<(bool Success, string Message)> CancelOrderAsync(int orderId, int userId, string userRole)
         {
+            using var transaction = await BeginTransactionIfSupportedAsync();
             var order = await _context.DonHangs.FindAsync(orderId);
             if (order == null) return (false, "Đơn hàng không tồn tại.");
 
@@ -277,7 +305,13 @@ namespace ComputerStore.Services
                 return (false, $"Không thể hủy đơn hàng đã ở trạng thái '{order.TrangThai}'.");
             }
 
+            var pendingPayments = await _context.ThanhToans
+                .Where(p => p.MaDh == orderId && p.TrangThai == "ChoDoiSoat")
+                .ToListAsync();
+            foreach (var payment in pendingPayments) payment.TrangThai = "DaHuy";
+
             await _context.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
             return (true, "Đã hủy đơn hàng thành công.");
         }
 
@@ -338,6 +372,7 @@ namespace ComputerStore.Services
             var order = await _context.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.NguoiDung)
+                .Include(d => d.AdminXuLy)
                 .Include(d => d.KhuyenMai)
                 .Include(d => d.ChiTietDonHangs)
                     .ThenInclude(ct => ct.SanPham)

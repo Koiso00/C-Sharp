@@ -25,6 +25,9 @@ namespace ComputerStore.WebApp.Pages.Account
         [BindProperty]
         public string Sdt { get; set; } = string.Empty;
 
+        [BindProperty]
+        public string DiaChi { get; set; } = string.Empty;
+
         public string VaiTro { get; set; } = "NhanVien";
 
         [BindProperty]
@@ -60,7 +63,7 @@ namespace ComputerStore.WebApp.Pages.Account
                 return RedirectToPage("/Login");
             }
 
-            var (succ, msg) = await _authService.UpdateProfileAsync(userId, HoTen, Email, Sdt);
+            var (succ, msg) = await _authService.UpdateProfileAsync(userId, HoTen, Email, Sdt, DiaChi);
             ProfileSuccess = succ;
             ProfileMessage = msg;
 
@@ -124,6 +127,7 @@ namespace ComputerStore.WebApp.Pages.Account
                 HoTen = user.HoTen;
                 Email = user.Email;
                 Sdt = user.Sdt;
+                DiaChi = await _authService.GetCustomerAddressAsync(userId) ?? "";
                 VaiTro = user.VaiTro;
             }
         }

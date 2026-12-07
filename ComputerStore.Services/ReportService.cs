@@ -167,7 +167,7 @@ namespace ComputerStore.Services
 
             var report = new PaymentReconciliationReport
             {
-                TotalCash = payments.Where(p => p.PhuongThuc == "TienMat" && p.TrangThai == "ThanhCong").Sum(p => p.SoTien),
+                TotalCash = payments.Where(p => (p.PhuongThuc == "TienMat" || p.PhuongThuc == "COD") && p.TrangThai == "ThanhCong").Sum(p => p.SoTien),
                 TotalBankTransfer = payments.Where(p => p.PhuongThuc == "ChuyenKhoan" && p.TrangThai == "ThanhCong").Sum(p => p.SoTien),
                 TotalCard = payments.Where(p => p.PhuongThuc == "The" && p.TrangThai == "ThanhCong").Sum(p => p.SoTien),
                 PendingReconciliationCount = payments.Count(p => p.TrangThai == "ChoDoiSoat"),

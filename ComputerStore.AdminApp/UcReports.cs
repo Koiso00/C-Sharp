@@ -105,6 +105,7 @@ namespace ComputerStore.AdminApp
             cbPayMethod = new ComboBox { Location = new Point(95, 48), Size = new Size(150, 28), DropDownStyle = ComboBoxStyle.DropDownList };
             cbPayMethod.Items.Add(new { Value = "", Text = "-- Tất cả --" });
             cbPayMethod.Items.Add(new { Value = "TienMat", Text = "Tiền mặt" });
+            cbPayMethod.Items.Add(new { Value = "COD", Text = "COD" });
             cbPayMethod.Items.Add(new { Value = "ChuyenKhoan", Text = "Chuyển khoản" });
             cbPayMethod.Items.Add(new { Value = "The", Text = "Thẻ POS" });
             cbPayMethod.DisplayMember = "Text";
@@ -116,6 +117,8 @@ namespace ComputerStore.AdminApp
             cbPayStatus.Items.Add(new { Value = "", Text = "-- Tất cả --" });
             cbPayStatus.Items.Add(new { Value = "ThanhCong", Text = "Thành công" });
             cbPayStatus.Items.Add(new { Value = "ChoDoiSoat", Text = "Chờ đối soát" });
+            cbPayStatus.Items.Add(new { Value = "DaHuy", Text = "Đã hủy" });
+            cbPayStatus.Items.Add(new { Value = "DaDoiSoat", Text = "Đã đối soát" });
             cbPayStatus.Items.Add(new { Value = "ThatBai", Text = "Thất bại" });
             cbPayStatus.DisplayMember = "Text";
             cbPayStatus.ValueMember = "Value";
@@ -359,12 +362,12 @@ namespace ComputerStore.AdminApp
                         Mã_Đối_Soát = p.MaGiaoDich ?? "-"
                     }).ToList();
 
-                    lblSummary.Text = $"Tiền Mặt: {report.TotalCash:N0}đ | CK: {report.TotalBankTransfer:N0}đ | Thẻ: {report.TotalCard:N0}đ => Tổng Thành Công: {report.GrandTotal:N0}đ (Chờ đối soát: {report.PendingReconciliationCount} GD)";
+                    lblSummary.Text = $"Tiền mặt/COD: {report.TotalCash:N0}đ | CK: {report.TotalBankTransfer:N0}đ | Thẻ: {report.TotalCard:N0}đ => Tổng Thành Công: {report.GrandTotal:N0}đ (Chờ đối soát: {report.PendingReconciliationCount} GD)";
 
                     _chartTitle = "Tổng thu thành công theo phương thức thanh toán";
                     _chartBars = new List<(string, double, Color)>
                     {
-                        ("Tiền mặt", (double)report.TotalCash, Color.FromArgb(25, 135, 84)),
+                        ("Tiền mặt/COD", (double)report.TotalCash, Color.FromArgb(25, 135, 84)),
                         ("Chuyển khoản", (double)report.TotalBankTransfer, Color.FromArgb(13, 110, 253)),
                         ("Thẻ POS", (double)report.TotalCard, Color.FromArgb(111, 66, 193))
                     };

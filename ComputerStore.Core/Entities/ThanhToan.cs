@@ -6,7 +6,7 @@ namespace ComputerStore.Core.Entities
         public DateTime ThoiDiemThanhToan { get; set; } = DateTime.Now;
         public decimal SoTien { get; set; }
         public string PhuongThuc { get; set; } = "TienMat"; // TienMat | ChuyenKhoan | The
-        public string TrangThai { get; set; } = "ThanhCong"; // ThanhCong | ChoDoiSoat | ThatBai
+        public string TrangThai { get; set; } = "ThanhCong"; // ThanhCong | ChoDoiSoat | DaDoiSoat | DaHuy | ThatBai
         public string? MaGiaoDich { get; set; } // Mã giao dịch ngân hàng / trace POS
 
         // Foreign keys

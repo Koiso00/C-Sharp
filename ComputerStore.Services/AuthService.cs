@@ -52,6 +52,21 @@ namespace ComputerStore.Services
             return await _context.NguoiDungs.FindAsync(userId);
         }
 
+        public async Task<(bool Success, string Message)> RegisterCustomerAsync(string name, string email, string phone, string password, string address)
+        {
+            email = (email ?? "").Trim().ToLowerInvariant();
+            phone = ValidationHelper.NormalizePhone(phone);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address) || !ValidationHelper.IsValidEmail(email) || !ValidationHelper.IsValidPhone(phone) || string.IsNullOrWhiteSpace(password) || password.Length < ValidationHelper.MinPasswordLength)
+                return (false, "Vui lòng kiểm tra họ tên, địa chỉ, email, số điện thoại và mật khẩu (ít nhất 5 ký tự).");
+            if (await _context.NguoiDungs.AnyAsync(u => u.Email == email || u.Sdt == phone) || await _context.KhachHangs.AnyAsync(k => k.Sdt == phone))
+                return (false, "Email hoặc số điện thoại đã được sử dụng.");
+            var user = new NguoiDung { HoTen = name.Trim(), Email = email, Sdt = phone, VaiTro = "KhachHang", TrangThai = true };
+            user.DoiMatKhau(password);
+            _context.KhachHangs.Add(new KhachHang { HoTen = user.HoTen, Email = email, Sdt = phone, DiaChi = address.Trim(), TaiKhoan = user });
+            await _context.SaveChangesAsync();
+            return (true, "Đăng ký thành công. Vui lòng đăng nhập.");
+        }
+
         public async Task<(bool Success, string Message)> ChangePasswordAsync(int userId, string oldPassword, string newPassword)
         {
             if (string.IsNullOrWhiteSpace(oldPassword))
@@ -79,7 +94,7 @@ namespace ComputerStore.Services
             return UpdateProfileAsync(userId, hoTen, null, sdt);
         }
 
-        public async Task<(bool Success, string Message)> UpdateProfileAsync(int userId, string hoTen, string? email, string sdt)
+        public async Task<(bool Success, string Message)> UpdateProfileAsync(int userId, string hoTen, string? email, string sdt, string? diaChi = null)
         {
             if (string.IsNullOrWhiteSpace(hoTen))
                 return (false, "Họ tên không được để trống.");
@@ -91,26 +106,42 @@ namespace ComputerStore.Services
             var user = await _context.NguoiDungs.FindAsync(userId);
             if (user == null) return (false, "Người dùng không tồn tại.");
 
+            string? normalizedEmail = null;
             if (email != null)
             {
-                string normalizedEmail = email.Trim().ToLower();
+                normalizedEmail = email.Trim().ToLower();
                 if (!ValidationHelper.IsValidEmail(normalizedEmail))
                     return (false, "Email không đúng định dạng.");
 
                 bool emailExisted = await _context.NguoiDungs.AnyAsync(u => u.Email.ToLower() == normalizedEmail && u.MaNd != userId);
                 if (emailExisted) return (false, "Email đã được tài khoản khác sử dụng.");
 
-                user.Email = normalizedEmail;
             }
 
             bool phoneExisted = await _context.NguoiDungs.AnyAsync(u => u.Sdt == normalizedPhone && u.MaNd != userId);
             if (phoneExisted) return (false, "Số điện thoại đã được tài khoản khác sử dụng.");
 
+            var customer = await _context.KhachHangs.FirstOrDefaultAsync(k => k.MaNd == userId);
+            if (customer != null)
+            {
+                if (await _context.KhachHangs.AnyAsync(k => k.MaKh != customer.MaKh && k.Sdt == normalizedPhone)) return (false, "Số điện thoại đã được khách hàng khác sử dụng.");
+                if (diaChi != null && (string.IsNullOrWhiteSpace(diaChi) || diaChi.Trim().Length > 255)) return (false, "Địa chỉ phải có từ 1 đến 255 ký tự.");
+            }
+
+            if (normalizedEmail != null) user.Email = normalizedEmail;
             user.HoTen = hoTen.Trim();
             user.Sdt = normalizedPhone;
+            if (customer != null)
+            {
+                customer.HoTen = user.HoTen; customer.Sdt = user.Sdt; customer.Email = user.Email;
+                if (diaChi != null) customer.DiaChi = diaChi.Trim();
+            }
 
             await _context.SaveChangesAsync();
             return (true, "Cập nhật thông tin cá nhân thành công.");
         }
+
+        public async Task<string?> GetCustomerAddressAsync(int userId) =>
+            await _context.KhachHangs.Where(k => k.MaNd == userId).Select(k => k.DiaChi).FirstOrDefaultAsync();
     }
 }

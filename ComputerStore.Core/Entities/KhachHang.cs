@@ -3,6 +3,8 @@ namespace ComputerStore.Core.Entities
     public class KhachHang
     {
         public int MaKh { get; set; }
+        public int? MaNd { get; set; }
+        public virtual NguoiDung? TaiKhoan { get; set; }
         public string HoTen { get; set; } = string.Empty;
         public string Sdt { get; set; } = string.Empty;
         public string? Email { get; set; }

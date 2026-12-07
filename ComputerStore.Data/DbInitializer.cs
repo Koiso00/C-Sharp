@@ -8,16 +8,13 @@ namespace ComputerStore.Data
         public static void Seed(ComputerStoreContext context)
         {
             // Tự động tạo Database nếu chưa tồn tại
-            context.Database.EnsureCreated();
+            var createdDatabase = context.Database.EnsureCreated();
 
             // 1. Seed NguoiDung (Admin & NhanVien)
             if (!context.NguoiDungs.Any())
             {
                 var adminSalt = PasswordHelper.GenerateSalt();
                 var adminHash = PasswordHelper.HashPassword("admin123", adminSalt);
-
-                var staffSalt = PasswordHelper.GenerateSalt();
-                var staffHash = PasswordHelper.HashPassword("nv123", staffSalt);
 
                 context.NguoiDungs.AddRange(
                     new NguoiDung
@@ -28,16 +25,6 @@ namespace ComputerStore.Data
                         MatKhauHash = adminHash,
                         MatKhauSalt = adminSalt,
                         VaiTro = "Admin",
-                        TrangThai = true
-                    },
-                    new NguoiDung
-                    {
-                        HoTen = "Nhân viên Bán hàng 01",
-                        Email = "nhanvien1@computerstore.com",
-                        Sdt = "0912345678",
-                        MatKhauHash = staffHash,
-                        MatKhauSalt = staffSalt,
-                        VaiTro = "NhanVien",
                         TrangThai = true
                     }
                 );
@@ -149,6 +136,23 @@ namespace ComputerStore.Data
                         GhiChu = "Khách hàng doanh nghiệp nhỏ"
                     }
                 );
+                context.SaveChanges();
+            }
+
+            // Chỉ tạo tài khoản khách mẫu khi khởi tạo CSDL mới; không thay đổi tài khoản trong CSDL đã tồn tại.
+            if (createdDatabase)
+            {
+                var sampleCustomer = new NguoiDung
+                {
+                    HoTen = "Khách hàng mẫu", Email = "khachhang1@gmail.com", Sdt = "0907777888",
+                    VaiTro = "KhachHang", TrangThai = true
+                };
+                sampleCustomer.DoiMatKhau("kh123");
+                context.KhachHangs.Add(new KhachHang
+                {
+                    HoTen = sampleCustomer.HoTen, Email = sampleCustomer.Email, Sdt = sampleCustomer.Sdt,
+                    DiaChi = "273 An Dương Vương, Quận 5, TP.HCM", TaiKhoan = sampleCustomer
+                });
                 context.SaveChanges();
             }
 

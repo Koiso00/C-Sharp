@@ -1000,7 +1000,7 @@
           "buildTransitive/net6.0/_._": {}
         }
       },
-      "System.Security.Cryptography.Pkcs/9.0.11": {
+      "System.Security.Cryptography.Pkcs/9.0.21": {
         "type": "package",
         "compile": {
           "lib/net9.0/System.Security.Cryptography.Pkcs.dll": {
@@ -1149,7 +1149,8 @@
         "framework": ".NETCoreApp,Version=v10.0",
         "dependencies": {
           "ComputerStore.Core": "1.0.0",
-          "Microsoft.EntityFrameworkCore.SqlServer": "10.0.14"
+          "Microsoft.EntityFrameworkCore.SqlServer": "10.0.14",
+          "System.Security.Cryptography.Pkcs": "9.0.21"
         },
         "compile": {
           "bin/placeholder/ComputerStore.Data.dll": {}
@@ -2485,10 +2486,10 @@
         "useSharedDesignerContext.txt"
       ]
     },
-    "System.Security.Cryptography.Pkcs/9.0.11": {
-      "sha512": "YS2YqtN6fFjlTDIQI+ucjbbrEvwMn796r+VLTQRr/5Oy6g+i+m7nIou83KnJCnAcKna2I+5eVJRks6SoHSpetQ==",
+    "System.Security.Cryptography.Pkcs/9.0.21": {
+      "sha512": "KD+oHoYIxwNCajjVe58WVwq9cRpum+Pg3tRveDRtkcaw6w3oc7sNBoMRtb5P5OehI3bgv1ucMpgjf8lpj5J96A==",
       "type": "package",
-      "path": "system.security.cryptography.pkcs/9.0.11",
+      "path": "system.security.cryptography.pkcs/9.0.21",
       "files": [
         ".nupkg.metadata",
         ".signature.p7s",
@@ -2513,7 +2514,7 @@
         "runtimes/win/lib/net8.0/System.Security.Cryptography.Pkcs.xml",
         "runtimes/win/lib/net9.0/System.Security.Cryptography.Pkcs.dll",
         "runtimes/win/lib/net9.0/System.Security.Cryptography.Pkcs.xml",
-        "system.security.cryptography.pkcs.9.0.11.nupkg.sha512",
+        "system.security.cryptography.pkcs.9.0.21.nupkg.sha512",
         "system.security.cryptography.pkcs.nuspec",
         "useSharedDesignerContext.txt"
       ]
@@ -2721,23 +2722,23 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\kiro\\.nuget\\packages\\": {},
+    "C:\\Users\\user1\\.nuget\\packages\\": {},
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
+      "projectUniqueName": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
       "projectName": "ComputerStore.Tests",
-      "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
-      "packagesPath": "C:\\Users\\kiro\\.nuget\\packages\\",
-      "outputPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Tests\\obj\\",
+      "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\ComputerStore.Tests.csproj",
+      "packagesPath": "C:\\Users\\user1\\.nuget\\packages\\",
+      "outputPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
       ],
       "configFilePaths": [
-        "C:\\Users\\kiro\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\user1\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
@@ -2745,22 +2746,21 @@
         "net10.0"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
-        "https://api.nuget.org/v3/index.json": {}
+        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {}
       },
       "frameworks": {
         "net10.0": {
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Core\\ComputerStore.Core.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Core\\ComputerStore.Core.csproj"
+            "D:\\IT\\C#\\C-Sharp\\ComputerStore.Core\\ComputerStore.Core.csproj": {
+              "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Core\\ComputerStore.Core.csproj"
             },
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Data\\ComputerStore.Data.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Data\\ComputerStore.Data.csproj"
+            "D:\\IT\\C#\\C-Sharp\\ComputerStore.Data\\ComputerStore.Data.csproj": {
+              "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Data\\ComputerStore.Data.csproj"
             },
-            "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Services\\ComputerStore.Services.csproj": {
-              "projectPath": "D:\\Coding\\C#\\DO_AN_CK\\ComputerStore.Services\\ComputerStore.Services.csproj"
+            "D:\\IT\\C#\\C-Sharp\\ComputerStore.Services\\ComputerStore.Services.csproj": {
+              "projectPath": "D:\\IT\\C#\\C-Sharp\\ComputerStore.Services\\ComputerStore.Services.csproj"
             }
           }
         }
@@ -3096,27 +3096,5 @@
         }
       }
     }
-  },
-  "logs": [
-    {
-      "code": "NU1902",
-      "level": "Warning",
-      "warningLevel": 1,
-      "message": "Package 'System.Security.Cryptography.Pkcs' 9.0.11 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-2fmv-rv2c-59x7",
-      "libraryId": "System.Security.Cryptography.Pkcs",
-      "targetGraphs": [
-        "net10.0"
-      ]
-    },
-    {
-      "code": "NU1903",
-      "level": "Warning",
-      "warningLevel": 1,
-      "message": "Package 'System.Security.Cryptography.Pkcs' 9.0.11 has a known high severity vulnerability, https://github.com/advisories/GHSA-846f-f764-76mx",
-      "libraryId": "System.Security.Cryptography.Pkcs",
-      "targetGraphs": [
-        "net10.0"
-      ]
-    }
-  ]
+  }
 }

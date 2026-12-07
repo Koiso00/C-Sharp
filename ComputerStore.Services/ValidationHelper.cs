@@ -42,7 +42,7 @@ namespace ComputerStore.Services
 
         public static bool IsValidPaymentMethod(string? method)
         {
-            return method == "TienMat" || method == "ChuyenKhoan" || method == "The";
+            return method == "TienMat" || method == "ChuyenKhoan" || method == "The" || method == "COD";
         }
 
         public static bool TryParseCodeId(string? keyword, string prefix, out int id)

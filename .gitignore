@@ -1,0 +1,47 @@
+# .NET build and publish output
+**/bin/
+**/obj/
+**/publish/
+artifacts/
+
+# Visual Studio and user-specific settings
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Editor settings and temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+~$*
+
+# Test and coverage output
+TestResults/
+**/TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+coverage.cobertura.xml
+
+# Local databases, logs, and private configuration
+*.mdf
+*.ldf
+*.ndf
+*.log
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json
+
+# NuGet packages and OS metadata
+packages/
+*.nupkg
+*.snupkg
+Thumbs.db
+Desktop.ini

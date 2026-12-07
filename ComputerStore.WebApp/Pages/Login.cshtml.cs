@@ -8,7 +8,6 @@ using System.Security.Claims;
 
 namespace ComputerStore.WebApp.Pages
 {
-    [IgnoreAntiforgeryToken]
     public class LoginModel : PageModel
     {
         private readonly AuthService _authService;
@@ -47,9 +46,9 @@ namespace ComputerStore.WebApp.Pages
             }
 
             // Chỉ cho phép tài khoản Nhân viên đăng nhập vào phân hệ Web POS
-            if (user.VaiTro != "NhanVien")
+            if (user.VaiTro != "KhachHang")
             {
-                ErrorMessage = "Tài khoản Quản trị (Admin) vui lòng đăng nhập trên ứng dụng Desktop WinForms. Giao diện Web POS chỉ dành riêng cho Nhân viên bán hàng!";
+                ErrorMessage = "Website chỉ dành cho tài khoản khách hàng. Quản trị viên sử dụng ứng dụng Desktop.";
                 return Page();
             }
 
@@ -71,7 +70,7 @@ namespace ComputerStore.WebApp.Pages
                 return Redirect(returnUrl);
             }
 
-            return RedirectToPage("/Pos/Index");
+            return RedirectToPage("/Index");
         }
     }
 }
