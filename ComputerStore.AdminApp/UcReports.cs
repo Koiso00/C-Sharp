@@ -344,7 +344,6 @@ namespace ComputerStore.AdminApp
                     if (!report.Payments.Any())
                     {
                         ShowEmptyReport("Biểu đồ Đối soát thanh toán theo phương thức", showEmptyAlert);
-                        lblSummary.Text = $"Tổng Tiền Mặt: 0đ | Chuyển Khoản: 0đ | Thẻ POS: 0đ | Tổng Thu: 0 VNĐ";
                         return;
                     }
 

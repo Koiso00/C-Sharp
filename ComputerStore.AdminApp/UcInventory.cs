@@ -106,6 +106,18 @@ namespace ComputerStore.AdminApp
                 RowHeadersVisible = false,
                 Font = new Font("Segoe UI", 9)
             };
+            dgvStock.DataBindingComplete += (s, e) =>
+            {
+                if (!dgvStock.Columns.Contains("Tình_Trạng")) return;
+                foreach (DataGridViewRow row in dgvStock.Rows)
+                {
+                    if (row.Cells["Tình_Trạng"].Value?.ToString() == "CẦN NHẬP THÊM")
+                    {
+                        row.DefaultCellStyle.BackColor = Color.FromArgb(254, 226, 226);
+                        row.DefaultCellStyle.ForeColor = Color.FromArgb(153, 27, 27);
+                    }
+                }
+            };
 
             tabStock.Controls.Add(dgvStock);
             tabStock.Controls.Add(pnlTop);
@@ -183,7 +195,10 @@ namespace ComputerStore.AdminApp
             {
                 using var context = new ComputerStoreContext();
                 var inventoryService = new InventoryService(context);
-                var list = await inventoryService.GetInventoryListAsync(txtSearch.Text.Trim(), warningOnly: chkWarningOnly.Checked);
+                var list = await inventoryService.GetInventoryListAsync(
+                    txtSearch.Text.Trim(),
+                    warningOnly: chkWarningOnly.Checked,
+                    activeOnly: chkWarningOnly.Checked);
 
                 dgvStock.DataSource = list.Select(p => new
                 {
@@ -221,7 +236,7 @@ namespace ComputerStore.AdminApp
                     Người_Lập = r.NguoiDung?.HoTen ?? "-",
                     Số_Dòng = r.ChiTietPhieuNhaps.Count,
                     Tổng_Tiền = r.TongTien.ToString("N0") + " đ",
-                    Trạng_Thái = r.TrangThai
+                    Trạng_Thái = AdminDialogs.FormatOrderStatus(r.TrangThai)
                 }).ToList();
 
                 ShowSelectedReceiptDetails();

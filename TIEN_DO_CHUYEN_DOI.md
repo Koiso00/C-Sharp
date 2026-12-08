@@ -1,5 +1,7 @@
 # Tiến độ chuyển đổi ComputerStore
 
+> **Lưu ý:** Đây là nhật ký ghi nhận quá trình chuyển đổi ở các giai đoạn trước (từng dùng CSDL thử nghiệm `ComputerStoreOnlineDb` / `ComputerStoreLocalPreview` và tối đa 30 ca kiểm thử). Phiên bản hoàn chỉnh hiện tại trên nhánh `ban-KAG` đã được chuẩn hóa theo báo cáo `C#NHOM36.docx`: sử dụng CSDL `ComputerStoreDb`, 6 project đúng đặc tả và bộ kiểm thử `ComputerStore.Tests` gồm 19 kịch bản trong `BusinessRuleTests.cs`.
+
 Đối chiếu với kế hoạch đã duyệt: Web mua sắm cho khách hàng, Desktop cho Admin, SQL Server dùng chung và đơn chờ chưa trừ kho.
 
 ## Trạng thái ban đầu

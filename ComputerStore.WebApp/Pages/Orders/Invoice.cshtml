@@ -9,7 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <title>Hóa đơn bán hàng #DH@(order.MaDh.ToString("D5"))</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <style>
         body {
             background-color: #f8f9fa;
@@ -98,7 +98,7 @@
             </div>
             <div class="d-flex justify-content-between mt-1">
                 <span>Hình thức:</span>
-                <span>@(order.PhuongThucThanhToan == "COD" ? "Thanh toán khi nhận hàng (COD)" : order.PhuongThucThanhToan == "ChuyenKhoan" ? "Chuyển khoản" : order.PhuongThucThanhToan)</span>
+                <span>@(order.PhuongThucThanhToan == "COD" || order.PhuongThucThanhToan == "TienMat" ? "Thanh toán khi nhận hàng (COD)" : order.PhuongThucThanhToan == "ChuyenKhoan" ? "Chuyển khoản" : order.PhuongThucThanhToan == "The" ? "Thẻ thanh toán" : order.PhuongThucThanhToan)</span>
             </div>
         </div>
 

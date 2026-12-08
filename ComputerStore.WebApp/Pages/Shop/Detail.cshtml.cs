@@ -25,14 +25,26 @@ public class DetailModel(ProductService _productService) : PageModel
     {
         var product = await _productService.GetProductByIdAsync(id);
         if (product == null || !product.TrangThai) return RedirectToPage("/Index");
+
         var cart = CartSessionHelper.GetCart(HttpContext.Session);
         var count = (long)cart.GetValueOrDefault(id) + quantity;
-        if (quantity >= 1 && count <= product.SoLuongTon)
+        if (quantity < 1 || count > product.SoLuongTon)
         {
-            cart[id] = (int)count;
-            CartSessionHelper.SaveCart(HttpContext.Session, cart);
+            TempData["CartError"] = quantity < 1
+                ? "Số lượng đặt mua phải lớn hơn 0."
+                : $"Sản phẩm '{product.TenSp}' chỉ còn {product.SoLuongTon} cái khả dụng trong kho.";
+            return RedirectToPage(new { id });
         }
-        _ = buyNow;
-        return RedirectToPage("/Shop/Cart");
+
+        cart[id] = (int)count;
+        CartSessionHelper.SaveCart(HttpContext.Session, cart);
+
+        if (buyNow)
+        {
+            return RedirectToPage("/Shop/Cart");
+        }
+
+        TempData["CartMessage"] = $"Đã thêm {quantity} '{product.TenSp}' vào giỏ hàng.";
+        return RedirectToPage(new { id });
     }
 }

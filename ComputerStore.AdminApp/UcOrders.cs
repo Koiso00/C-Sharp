@@ -1,6 +1,7 @@
 using ComputerStore.Core.Entities;
 using ComputerStore.Data;
 using ComputerStore.Services;
+using Microsoft.EntityFrameworkCore;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -12,6 +13,7 @@ namespace ComputerStore.AdminApp
         private DateTimePicker dtpFrom = null!;
         private DateTimePicker dtpTo = null!;
         private ComboBox cbStatus = null!;
+        private ComboBox cbCreator = null!;
         private DataGridView dgvOrders = null!;
         private bool _isLoading = false;
 
@@ -32,26 +34,26 @@ namespace ComputerStore.AdminApp
             var lblFrom = new Label { Text = "Từ:", Location = new Point(0, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             dtpFrom = new DateTimePicker
             {
-                Location = new Point(32, 10),
-                Size = new Size(125, 28),
+                Location = new Point(30, 10),
+                Size = new Size(110, 28),
                 Format = DateTimePickerFormat.Short,
                 Value = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1)
             };
 
-            var lblTo = new Label { Text = "Đến:", Location = new Point(165, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblTo = new Label { Text = "Đến:", Location = new Point(148, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             dtpTo = new DateTimePicker
             {
-                Location = new Point(200, 10),
-                Size = new Size(125, 28),
+                Location = new Point(182, 10),
+                Size = new Size(110, 28),
                 Format = DateTimePickerFormat.Short,
                 Value = DateTime.Now
             };
 
-            var lblStatus = new Label { Text = "Trạng thái:", Location = new Point(335, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            var lblStatus = new Label { Text = "Trạng thái:", Location = new Point(302, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
             cbStatus = new ComboBox
             {
-                Location = new Point(410, 10),
-                Size = new Size(150, 28),
+                Location = new Point(372, 10),
+                Size = new Size(135, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
             cbStatus.Items.Add(new { Value = "", Text = "-- Tất cả --" });
@@ -61,6 +63,18 @@ namespace ComputerStore.AdminApp
             cbStatus.DisplayMember = "Text";
             cbStatus.ValueMember = "Value";
             cbStatus.SelectedIndex = 0;
+
+            var lblCreator = new Label { Text = "Người đặt:", Location = new Point(517, 14), AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold) };
+            cbCreator = new ComboBox
+            {
+                Location = new Point(592, 10),
+                Size = new Size(185, 28),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            cbCreator.Items.Add(new { Id = 0, Text = "-- Tất cả --" });
+            cbCreator.DisplayMember = "Text";
+            cbCreator.ValueMember = "Id";
+            cbCreator.SelectedIndex = 0;
 
             var btnFilter = new Button
             {
@@ -92,6 +106,7 @@ namespace ComputerStore.AdminApp
                 dtpFrom.Value = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
                 dtpTo.Value = DateTime.Now;
                 cbStatus.SelectedIndex = 0;
+                if (cbCreator.Items.Count > 0) cbCreator.SelectedIndex = 0;
                 _isLoading = false;
                 await LoadDataAsync();
             };
@@ -150,7 +165,7 @@ namespace ComputerStore.AdminApp
 
             pnlTop.Controls.AddRange(new Control[]
             {
-                lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus,
+                lblFrom, dtpFrom, lblTo, dtpTo, lblStatus, cbStatus, lblCreator, cbCreator,
                 btnFilter, btnReset, btnDetail, btnPrint, btnCancel, btnApprove
             });
 
@@ -171,7 +186,39 @@ namespace ComputerStore.AdminApp
             this.Controls.Add(dgvOrders);
             this.Controls.Add(pnlTop);
 
-            this.Load += async (s, e) => await LoadDataAsync();
+            this.Load += async (s, e) =>
+            {
+                _isLoading = true;
+                await LoadCreatorsAsync();
+                _isLoading = false;
+                await LoadDataAsync();
+            };
+        }
+
+        private async Task LoadCreatorsAsync()
+        {
+            try
+            {
+                using var context = new ComputerStoreContext();
+                var users = await context.NguoiDungs
+                    .OrderBy(u => u.HoTen)
+                    .Select(u => new { u.MaNd, u.HoTen, u.VaiTro })
+                    .ToListAsync();
+
+                cbCreator.Items.Clear();
+                cbCreator.Items.Add(new { Id = 0, Text = "-- Tất cả --" });
+                foreach (var u in users)
+                {
+                    cbCreator.Items.Add(new { Id = u.MaNd, Text = $"{u.HoTen} ({u.VaiTro})" });
+                }
+                cbCreator.DisplayMember = "Text";
+                cbCreator.ValueMember = "Id";
+                cbCreator.SelectedIndex = 0;
+            }
+            catch
+            {
+                // Giữ tùy chọn mặc định nếu không tải được danh sách người đặt
+            }
         }
 
         public async Task LoadDataAsync()
@@ -195,9 +242,16 @@ namespace ComputerStore.AdminApp
                     if (!string.IsNullOrEmpty(st.Value)) status = st.Value;
                 }
 
+                int? creatorId = null;
+                if (cbCreator.SelectedItem != null)
+                {
+                    dynamic cr = cbCreator.SelectedItem;
+                    if (cr.Id > 0) creatorId = cr.Id;
+                }
+
                 using var context = new ComputerStoreContext();
                 var orderService = new OrderService(context, new VoucherService(context));
-                var orders = await orderService.GetOrdersAsync(null, status, from, to, _currentAdminId, "Admin");
+                var orders = await orderService.GetOrdersAsync(creatorId, status, from, to, _currentAdminId, "Admin");
 
                 dgvOrders.DataSource = orders.Select(o => new
                 {

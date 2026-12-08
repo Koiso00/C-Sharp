@@ -1,14 +1,12 @@
 using ComputerStore.Core.Entities;
-using ComputerStore.Data;
 using ComputerStore.Services;
 using ComputerStore.WebApp.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace ComputerStore.WebApp.Pages;
 
-public class IndexModel(ProductService _productService, VoucherService _voucherService, ComputerStoreContext db) : PageModel
+public class IndexModel(ProductService _productService, VoucherService _voucherService) : PageModel
 {
     public List<SanPham> Products { get; set; } = [];
     public List<LoaiSanPham> Categories { get; set; } = [];
@@ -18,8 +16,8 @@ public class IndexModel(ProductService _productService, VoucherService _voucherS
     public async Task OnGetAsync(string? keyword, int? categoryId, int? brandId, decimal? minPrice, decimal? maxPrice)
     {
         Products = await _productService.GetProductsAsync(keyword, categoryId, brandId, true, minPrice, maxPrice);
-        Categories = await db.LoaiSanPhams.ToListAsync();
-        Brands = await db.ThuongHieus.ToListAsync();
+        Categories = await _productService.GetCategoriesAsync();
+        Brands = await _productService.GetBrandsAsync();
         var now = DateTime.Now;
         Promotions = (await _voucherService.GetVouchersAsync())
             .Where(x => x.TrangThai && x.NgayBatDau <= now && x.NgayKetThuc >= now && x.DaSuDung < x.SoLuong)
@@ -32,9 +30,15 @@ public class IndexModel(ProductService _productService, VoucherService _voucherS
         var cart = CartSessionHelper.GetCart(HttpContext.Session);
         var count = (long)cart.GetValueOrDefault(id) + quantity;
         if (product == null || !product.TrangThai || quantity < 1 || count > product.SoLuongTon)
+        {
+            TempData["CartError"] = product == null || !product.TrangThai
+                ? "Sản phẩm hiện không khả dụng."
+                : $"Sản phẩm '{product.TenSp}' chỉ còn {product.SoLuongTon} cái khả dụng trong kho.";
             return RedirectToPage();
+        }
         cart[id] = (int)count;
         CartSessionHelper.SaveCart(HttpContext.Session, cart);
+        TempData["CartMessage"] = $"Đã thêm '{product.TenSp}' vào giỏ hàng.";
         return RedirectToPage();
     }
 }

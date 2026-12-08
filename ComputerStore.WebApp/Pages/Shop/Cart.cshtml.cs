@@ -51,15 +51,32 @@ public class CartModel(ProductService _product, VoucherService _voucher, AuthSer
 
     public async Task<IActionResult> OnPostUpdateQtyAsync(int id, int change)
     {
-        if (change != -1 && change != 1) return BadRequest();
+        if (change != -1 && change != 1)
+        {
+            TempData["CartError"] = "Thao tác cập nhật số lượng không hợp lệ.";
+            return RedirectToPage();
+        }
         var cart = ReadCart();
-        if (!cart.TryGetValue(id, out var currentQty)) return NotFound();
+        if (!cart.TryGetValue(id, out var currentQty))
+        {
+            TempData["CartError"] = "Sản phẩm không còn trong giỏ hàng.";
+            return RedirectToPage();
+        }
         int quantity = currentQty + change;
         if (quantity <= 0) cart.Remove(id);
         else
         {
             var product = await _product.GetProductByIdAsync(id);
-            if (product == null || !product.TrangThai || quantity > product.SoLuongTon) return BadRequest("Số lượng vượt tồn kho.");
+            if (product == null || !product.TrangThai)
+            {
+                TempData["CartError"] = "Sản phẩm hiện không còn kinh doanh.";
+                return RedirectToPage();
+            }
+            if (quantity > product.SoLuongTon)
+            {
+                TempData["CartError"] = $"Sản phẩm '{product.TenSp}' chỉ còn {product.SoLuongTon} cái trong kho.";
+                return RedirectToPage();
+            }
             cart[id] = quantity;
         }
         SaveCart(cart);
@@ -71,10 +88,10 @@ public class CartModel(ProductService _product, VoucherService _voucher, AuthSer
 
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
-        if (!User.IsInRole("KhachHang")) return Challenge();
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Challenge();
+        if (!User.IsInRole("KhachHang")) return RedirectToPage("/Login", new { returnUrl = "/Shop/Cart" });
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return RedirectToPage("/Login", new { returnUrl = "/Shop/Cart" });
         var customer = await _auth.GetOrEnsureCustomerProfileAsync(userId);
-        if (customer == null) return Challenge();
+        if (customer == null) return RedirectToPage("/Login", new { returnUrl = "/Shop/Cart" });
         var result = await _order.CreateCustomerOrderAsync(userId, customer.MaKh, ReadCart().Select(x => (x.Key, x.Value)).ToList(), Method, Address, Notes);
         if (!result.Success) { Error = result.Message; await LoadItemsAsync(); return Page(); }
         CartSessionHelper.ClearCart(HttpContext.Session);
